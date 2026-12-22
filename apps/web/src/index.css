@@ -1,26 +1,120 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans/wdth.css';
 
-@theme {
-  --color-background: hsl(0 0% 100%);
-  --color-foreground: hsl(0 0% 9%);
-  --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(0 0% 9%);
-  --color-primary: hsl(0 0% 9%);
-  --color-primary-foreground: hsl(0 0% 98%);
-  --color-secondary: hsl(0 0% 96%);
-  --color-secondary-foreground: hsl(0 0% 9%);
-  --color-muted: hsl(0 0% 96%);
-  --color-muted-foreground: hsl(0 0% 40%);
-  --color-accent: hsl(0 0% 96%);
-  --color-accent-foreground: hsl(0 0% 9%);
-  --color-destructive: hsl(0 72% 42%);
-  --color-destructive-foreground: hsl(0 0% 98%);
-  --color-border: hsl(0 0% 88%);
-  --color-input: hsl(0 0% 60%);
-  --color-ring: hsl(0 0% 9%);
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: var(--sheet);
+  --color-card-foreground: var(--ink);
+  --color-primary: var(--wax);
+  --color-primary-foreground: var(--on-wax);
+  --color-secondary: var(--fold);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--fold);
+  --color-muted-foreground: var(--pencil);
+  --color-accent: var(--fold);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--alarm);
+  --color-destructive-foreground: var(--on-wax);
+  --color-success: var(--moss);
+  --color-border: var(--crease);
+  --color-input: var(--edge);
+  --color-ring: var(--wax);
+
+  --shadow-sheet: 0 1px 0 var(--crease), 0 24px 48px -28px rgb(48 36 28 / 0.3);
 }
 
-body {
-  background: var(--color-background);
-  color: var(--color-foreground);
+:root {
+  color-scheme: light;
+  --paper: #f0ece7;
+  --sheet: #fdfcfa;
+  --fold: #e6e0d9;
+  --crease: #d9d1c8;
+  --edge: #857a70;
+  --ink: #231e1b;
+  --pencil: #5f554d;
+  --wax: #8a1c2c;
+  --on-wax: #fff7f5;
+  --alarm: #a3290f;
+  --moss: #2f6244;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #191614;
+  --sheet: #241f1c;
+  --fold: #312b27;
+  --crease: #413933;
+  --edge: #8f8379;
+  --ink: #f0ebe5;
+  --pencil: #b5aaa0;
+  --wax: #e0808a;
+  --on-wax: #23090d;
+  --alarm: #f0957f;
+  --moss: #8cc7a2;
+}
+
+@layer base {
+  * {
+    border-color: var(--crease);
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-stretch: 88%;
+    letter-spacing: -0.018em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--wax);
+    outline-offset: 2px;
+  }
+}
+
+/* The one flourish: a finished seal lands as if pressed by hand. */
+@keyframes press {
+  from {
+    transform: scale(1.5) rotate(-14deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.95) rotate(-5deg);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(-6deg);
+  }
+}
+
+.seal-pressed {
+  transform: rotate(-6deg);
+  animation: press 420ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

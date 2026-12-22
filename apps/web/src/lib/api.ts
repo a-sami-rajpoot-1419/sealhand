@@ -1,0 +1,141 @@
+import {
+  AppError,
+  createShareResponse,
+  type CreateShareRequest,
+  errorBody,
+  openShareResponse,
+  type OpenShareResponse,
+  peekShareResponse,
+  type PeekShareResponse,
+} from '@sealhand/shared';
+import type { z } from 'zod';
+
+const MAX_ATTEMPTS = 4;
+const BASE_DELAY_MS = 500;
+const MAX_WAIT_MS = 20_000;
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  json?: unknown;
+  body?: Blob;
+  token?: string;
+  signal?: AbortSignal | undefined;
+  /** Only for calls that are harmless to repeat. Opening a one-time link is not. */
+  retry?: boolean;
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stop = (): void => {
+      clearTimeout(timer);
+      reject(signal?.reason as Error);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    }, ms);
+    if (signal?.aborted) stop();
+    else signal?.addEventListener('abort', stop, { once: true });
+  });
+}
+
+async function toError(response: Response): Promise<AppError> {
+  const seconds = Number(response.headers.get('retry-after'));
+  const options = seconds > 0 ? { retryAfterSeconds: seconds } : {};
+  const body = errorBody.safeParse(await response.json().catch(() => null));
+  // A proxy or outage page is not our format, so treat it as a temporary outage.
+  if (!body.success) return new AppError('unavailable', options);
+  return new AppError(body.data.error.code, options);
+}
+
+const isTemporary = (error: AppError): boolean =>
+  error.code === 'unavailable' || error.code === 'rate_limited';
+
+async function send(path: string, options: RequestOptions): Promise<Response> {
+  const headers = new Headers();
+  if (options.token) headers.set('authorization', `Bearer ${options.token}`);
+  if (options.json !== undefined) headers.set('content-type', 'application/json');
+  const body = options.json === undefined ? options.body : JSON.stringify(options.json);
+  for (let attempt = 1; ; attempt++) {
+    let error: AppError;
+    try {
+      const response = await fetch(`/api${path}`, {
+        method: options.method ?? 'GET',
+        headers,
+        body: body ?? null,
+        signal: options.signal ?? null,
+        redirect: 'error',
+      });
+      if (response.ok) return response;
+      error = await toError(response);
+    } catch (cause) {
+      if (options.signal?.aborted) throw cause;
+      error = new AppError('unavailable', { cause });
+    }
+    const wait = error.retryAfterSeconds
+      ? error.retryAfterSeconds * 1000
+      : BASE_DELAY_MS * 2 ** (attempt - 1) * (0.5 + Math.random());
+    if (!options.retry || !isTemporary(error) || attempt === MAX_ATTEMPTS || wait > MAX_WAIT_MS) {
+      throw error;
+    }
+    await sleep(wait, options.signal);
+  }
+}
+
+async function read<T extends z.ZodType>(
+  schema: T,
+  path: string,
+  options: RequestOptions,
+): Promise<z.output<T>> {
+  const response = await send(path, options);
+  const result = schema.safeParse(await response.json().catch(() => null));
+  if (!result.success) throw new AppError('unavailable', { cause: result.error });
+  return result.data;
+}
+
+export const api = {
+  createShare: (json: CreateShareRequest, signal?: AbortSignal) =>
+    read(createShareResponse, '/shares', { method: 'POST', json, signal }),
+
+  async uploadPart(id: string, part: number, body: Blob, token: string, signal?: AbortSignal) {
+    await send(`/shares/${id}/parts/${part}`, { method: 'PUT', body, token, signal, retry: true });
+  },
+
+  async completeShare(id: string, sealedMetadata: string, token: string, signal?: AbortSignal) {
+    const json = { sealedMetadata };
+    await send(`/shares/${id}/complete`, { method: 'POST', json, token, signal, retry: true });
+  },
+
+  peekShare: (id: string, linkToken: string, signal?: AbortSignal): Promise<PeekShareResponse> =>
+    read(peekShareResponse, `/shares/${id}/peek`, {
+      method: 'POST',
+      json: { linkToken },
+      signal,
+      retry: true,
+    }),
+
+  openShare: (id: string, linkToken: string, accessToken: string): Promise<OpenShareResponse> =>
+    read(openShareResponse, `/shares/${id}/open`, {
+      method: 'POST',
+      json: { linkToken, accessToken },
+    }),
+
+  /** Reads a whole part before returning it, so a dropped connection retries just that part. */
+  async downloadPart(id: string, part: number, token: string, signal?: AbortSignal): Promise<Blob> {
+    for (let attempt = 1; ; attempt++) {
+      const response = await send(`/shares/${id}/parts/${part}`, { token, signal, retry: true });
+      try {
+        return await response.blob();
+      } catch (cause) {
+        if (signal?.aborted || attempt === MAX_ATTEMPTS) {
+          throw new AppError('unavailable', { cause });
+        }
+        await sleep(BASE_DELAY_MS * 2 ** attempt, signal);
+      }
+    }
+  },
+
+  async revokeShare(id: string, token: string) {
+    await send(`/shares/${id}`, { method: 'DELETE', token, retry: true });
+  },
+};

@@ -1,11 +1,28 @@
-export function App() {
+import { createBrowserRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router';
+import { SiteHeader } from '@/components/site-header';
+import { HomePage } from '@/pages/home';
+
+export function Layout() {
   return (
-    <main className="mx-auto max-w-2xl px-6 py-24">
-      <h1 className="text-3xl font-semibold">Sealhand</h1>
-      <p className="mt-4 text-muted-foreground">
-        Send files and payment details that only the right person can open, and prove they weren’t
-        changed.
-      </p>
-    </main>
+    <div className="flex min-h-dvh flex-col">
+      <SiteHeader />
+      <main id="main" className="flex-1">
+        <Outlet />
+      </main>
+      <footer className="border-t">
+        <p className="mx-auto max-w-6xl px-5 py-8 text-sm text-muted-foreground sm:px-8">
+          Sealhand is in development and has not been audited by an outside party yet.
+        </p>
+      </footer>
+      <ScrollRestoration />
+    </div>
   );
+}
+
+const router = createBrowserRouter([
+  { element: <Layout />, children: [{ index: true, element: <HomePage /> }] },
+]);
+
+export function App() {
+  return <RouterProvider router={router} />;
 }
