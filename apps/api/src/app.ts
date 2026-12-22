@@ -1,7 +1,9 @@
 import { AppError, ERRORS, type ErrorBody, type ErrorCode } from '@sealhand/shared';
 import { type Context, Hono } from 'hono';
 import { type Config, parseEnv } from './env.ts';
+import { sameOrigin } from './guard.ts';
 import { describeError, log } from './log.ts';
+import { shares } from './routes/shares.ts';
 
 export type AppEnv = {
   Bindings: Record<string, unknown>;
@@ -27,12 +29,22 @@ export function createApp(): Hono<AppEnv> {
     c.header('X-Content-Type-Options', 'nosniff');
   });
 
+  app.use('/api/*', sameOrigin);
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
+
+  app.route('/api/shares', shares);
 
   app.notFound((c) => errorResponse(c, 'not_found'));
 
   app.onError((error, c) => {
     if (error instanceof AppError) {
+      if (ERRORS[error.code].status >= 500) {
+        log('error', 'request_failed', {
+          requestId: c.get('requestId'),
+          code: error.code,
+          error: describeError(error),
+        });
+      }
       return errorResponse(c, error.code, error.retryAfterSeconds);
     }
     log('error', 'unhandled_error', {

@@ -13,15 +13,17 @@ Encryption happens in the browser. The server stores ciphertext and never receiv
 | `apps/web`        | React interface                                    |
 | `apps/api`        | Cloudflare Worker that serves the API and the site |
 | `packages/crypto` | Encryption, with no interface or network code      |
+| `supabase`        | Database migrations and their tests                |
 | `packages/shared` | Error codes and limits used by both sides          |
 
 ## Run it
 
-Needs Node 22.12+ and pnpm 12.
+Needs Node 22.12+, pnpm 12 and Docker (for the database tests).
 
 ```bash
 pnpm install
 pnpm check
+pnpm test:db
 pnpm dev
 ```
 

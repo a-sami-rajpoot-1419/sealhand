@@ -1,0 +1,16 @@
+{
+  "name": "@sealhand/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test:db": "vitest run"
+  },
+  "devDependencies": {
+    "postgres": "^3.4.0"
+  },
+  "exports": {
+    "./testing": "./tests/database.ts"
+  }
+}
