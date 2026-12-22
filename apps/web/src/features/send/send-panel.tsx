@@ -1,5 +1,5 @@
 import { LIMITS } from '@sealhand/shared';
-import { File as FileIcon, X } from 'lucide-react';
+import { File as FileIcon, TriangleAlert, X } from 'lucide-react';
 import { type SubmitEvent, useId, useRef, useState } from 'react';
 import { CopyField } from '@/components/copy-field';
 import { FocusHeading } from '@/components/focus-heading';
@@ -71,6 +71,7 @@ export function SendPanel() {
     <div className="space-y-5">
       {message && (
         <Alert variant="destructive">
+          <TriangleAlert aria-hidden />
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       )}
@@ -339,6 +340,7 @@ function Sent({ sent, onAgain }: { sent: SentFile; onAgain: () => void }) {
 
       {removal === 'failed' && (
         <Alert variant="destructive">
+          <TriangleAlert aria-hidden />
           <AlertDescription>
             The link is still active. Check your connection and try again.
           </AlertDescription>

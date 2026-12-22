@@ -9,8 +9,8 @@ export function Layout() {
       <main id="main" className="flex-1">
         <Outlet />
       </main>
-      <footer className="border-t">
-        <p className="mx-auto max-w-6xl px-5 py-8 text-sm text-muted-foreground sm:px-8">
+      <footer className="border-t border-deep-border bg-deep">
+        <p className="mx-auto max-w-6xl px-5 py-8 text-sm text-deep-muted sm:px-8">
           Sealhand is in development and has not been audited by an outside party yet.
         </p>
       </footer>

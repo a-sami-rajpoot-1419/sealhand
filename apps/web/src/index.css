@@ -11,8 +11,8 @@
   --color-foreground: var(--ink);
   --color-card: var(--sheet);
   --color-card-foreground: var(--ink);
-  --color-primary: var(--wax);
-  --color-primary-foreground: var(--on-wax);
+  --color-primary: var(--action);
+  --color-primary-foreground: var(--on-action);
   --color-secondary: var(--fold);
   --color-secondary-foreground: var(--ink);
   --color-muted: var(--fold);
@@ -20,43 +20,73 @@
   --color-accent: var(--fold);
   --color-accent-foreground: var(--ink);
   --color-destructive: var(--alarm);
-  --color-destructive-foreground: var(--on-wax);
+  --color-destructive-foreground: var(--sheet);
   --color-success: var(--moss);
   --color-border: var(--crease);
   --color-input: var(--edge);
-  --color-ring: var(--wax);
+  --color-ring: var(--focus);
+  --color-field: var(--field);
+  --color-field-foreground: var(--on-field);
+  --color-field-muted: var(--field-soft);
+  --color-deep: var(--deep);
+  --color-deep-foreground: var(--on-deep);
+  --color-deep-muted: var(--deep-soft);
+  --color-deep-border: var(--deep-line);
+  --color-highlight: var(--marigold);
 
-  --shadow-sheet: 0 1px 0 var(--crease), 0 24px 48px -28px rgb(48 36 28 / 0.3);
+  --shadow-sheet: 0 24px 48px -28px rgb(24 32 74 / 0.45);
 }
 
+/* Registered post: marigold envelope, navy ink, vermilion wax. The wax colours belong to seals only,
+   so a seal always stands out and is never mistaken for a button or an error. */
 :root {
   color-scheme: light;
-  --paper: #f0ece7;
-  --sheet: #fdfcfa;
-  --fold: #e6e0d9;
-  --crease: #d9d1c8;
-  --edge: #857a70;
-  --ink: #231e1b;
-  --pencil: #5f554d;
-  --wax: #8a1c2c;
-  --on-wax: #fff7f5;
-  --alarm: #a3290f;
-  --moss: #2f6244;
+  --marigold: #ffc53a;
+  --field: var(--marigold);
+  --on-field: #18204a;
+  --field-soft: #3a3f5c;
+  --deep: #18204a;
+  --on-deep: #ffffff;
+  --deep-soft: #bcc4e4;
+  --deep-line: #39437a;
+  --paper: #ffffff;
+  --sheet: #ffffff;
+  --fold: #eceff8;
+  --crease: #d6dbeb;
+  --edge: #707997;
+  --ink: #18204a;
+  --pencil: #505878;
+  --action: #25327a;
+  --on-action: #ffffff;
+  --focus: #25327a;
+  --alarm: #b01e3c;
+  --moss: #146c4a;
+  --wax-light: #ff7a4d;
+  --wax: #e5401c;
+  --wax-deep: #a92508;
+  --wax-face: #cf3413;
+  --wax-line: #ffe3d6;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --paper: #191614;
-  --sheet: #241f1c;
-  --fold: #312b27;
-  --crease: #413933;
-  --edge: #8f8379;
-  --ink: #f0ebe5;
-  --pencil: #b5aaa0;
-  --wax: #e0808a;
-  --on-wax: #23090d;
-  --alarm: #f0957f;
-  --moss: #8cc7a2;
+  --field: #1f2a60;
+  --on-field: #ffffff;
+  --field-soft: #c3cbea;
+  --deep: #1a2350;
+  --deep-line: #3a4682;
+  --paper: #111735;
+  --sheet: #19214a;
+  --fold: #28325f;
+  --crease: #333e70;
+  --edge: #8a95c2;
+  --ink: #f1f3fc;
+  --pencil: #b4bcdc;
+  --action: var(--marigold);
+  --on-action: #18204a;
+  --focus: var(--marigold);
+  --alarm: #ff9fae;
+  --moss: #8ddcb6;
 }
 
 @layer base {
@@ -85,9 +115,14 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--wax);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
+}
+
+/* On the coloured field the usual focus colour would be too faint. */
+.on-field :focus-visible {
+  outline-color: currentColor;
 }
 
 /* The one flourish: a finished seal lands as if pressed by hand. */
