@@ -1,16 +1,7 @@
 import { z } from 'zod';
+import { sealed, shareId, token } from './fields.ts';
 import { LIMITS } from './limits.ts';
 
-const bytes = (min: number, max: number) =>
-  z
-    .string()
-    .regex(/^[A-Za-z0-9_-]+$/)
-    .min(Math.ceil((min * 4) / 3))
-    .max(Math.ceil((max * 4) / 3));
-
-export const shareId = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
-/** 32 random or derived bytes, base64url. */
-export const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const partNumber = z.coerce.number().int().min(0).max(99);
 
 export const createShareRequest = z.strictObject({
@@ -22,8 +13,8 @@ export const createShareRequest = z.strictObject({
     .string()
     .regex(/^[A-Za-z0-9_-]{22}$/)
     .optional(),
-  sealedIdentity: bytes(30, 512),
-  sealedLabel: bytes(29, 1024).optional(),
+  sealedIdentity: sealed(30, 512),
+  sealedLabel: sealed(29, 1024).optional(),
   size: z.number().int().positive(),
   maxOpens: z.number().int().min(1).max(100).optional(),
   ageSeconds: z.number().int().min(300).max(LIMITS.account.maxAgeSeconds),
@@ -32,7 +23,7 @@ export type CreateShareRequest = z.infer<typeof createShareRequest>;
 
 export const createShareResponse = z.object({ expiresAt: z.iso.datetime() });
 
-export const completeShareRequest = z.strictObject({ sealedMetadata: bytes(1, 8192) });
+export const completeShareRequest = z.strictObject({ sealedMetadata: sealed(1, 8192) });
 
 export const peekShareRequest = z.strictObject({ linkToken: token });
 export const peekShareResponse = z.object({

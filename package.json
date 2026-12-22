@@ -17,7 +17,8 @@
     "typecheck": "tsc -p tsconfig.node.json && pnpm -r --parallel typecheck",
     "test": "pnpm -r --parallel test",
     "test:interop": "pnpm --filter @sealhand/crypto test:interop",
-    "test:db": "scripts/with-database.sh pnpm -r --parallel test:db"
+    "test:db": "scripts/with-database.sh pnpm -r --parallel test:db",
+    "test:stack": "pnpm --filter @sealhand/e2e test:stack"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

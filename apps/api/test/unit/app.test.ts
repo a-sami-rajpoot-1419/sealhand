@@ -11,7 +11,7 @@ const env = {
   DB: { connectionString: 'postgres://unused' },
   SUPABASE_URL: 'http://127.0.0.1:54321',
   SUPABASE_SECRET_KEY: 'unused-key-for-unit-tests',
-  IP_HASH_KEY: 'unused-hash-key-for-unit-tests-00000',
+  HASH_KEY: 'unused-hash-key-for-unit-tests-00000',
 };
 
 describe('api', () => {
@@ -49,7 +49,7 @@ describe('configuration', () => {
   });
 
   it('does not echo a bad value', () => {
-    expect(() => parseEnv({ ...env, IP_HASH_KEY: 's3cret' })).toThrow(/^(?!.*s3cret)/);
+    expect(() => parseEnv({ ...env, HASH_KEY: 's3cret' })).toThrow(/^(?!.*s3cret)/);
   });
 });
 

@@ -8,6 +8,8 @@ export const ERRORS = {
   bad_request: { status: 400, message: 'Something in that request was not valid.' },
   unauthenticated: { status: 401, message: 'Please sign in to continue.' },
   invalid_credentials: { status: 401, message: 'That email or password is not right.' },
+  invalid_code: { status: 401, message: 'That code is wrong or has expired.' },
+  wrong_recovery_key: { status: 401, message: 'That recovery key does not match this account.' },
   wrong_password: { status: 401, message: 'That password is not right.' },
   forbidden: { status: 403, message: 'You do not have access to that.' },
   not_found: { status: 404, message: 'We could not find that. It may have expired.' },

@@ -79,6 +79,13 @@ export async function senderHash(req: Request, secret: string): Promise<Uint8Arr
 }
 
 export const RATE_LIMITS = {
+  'code.network': { max: 10, windowSeconds: 3600 },
+  'code.address': { max: 5, windowSeconds: 3600 },
+  'auth.settings': { max: 60, windowSeconds: 600 },
+  'auth.network': { max: 60, windowSeconds: 900 },
+  'auth.attempt': { max: 10, windowSeconds: 900 },
+  'auth.address': { max: 100, windowSeconds: 900 },
+  'auth.recover': { max: 10, windowSeconds: 900 },
   'share.create': { max: 20, windowSeconds: 3600 },
   'share.peek': { max: 120, windowSeconds: 600 },
   'share.open': { max: 30, windowSeconds: 600 },

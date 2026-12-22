@@ -20,6 +20,7 @@ import { call } from '../db.ts';
 import { bearer, limit, parse, readJson, senderHash } from '../guard.ts';
 import { hashToken } from '../hash.ts';
 import { services } from '../services.ts';
+import { optionalSession } from '../session.ts';
 import { partKey } from '../storage.ts';
 
 const decode = (value: string): Uint8Array => base64urlnopad.decode(value);
@@ -47,8 +48,9 @@ export const shares = new Hono<AppEnv>()
   .post('/', async (c) => {
     const config = c.get('config');
     const body = await readJson(c.req.raw, createShareRequest);
-    const [sender, manage, link, access] = await Promise.all([
-      senderHash(c.req.raw, config.IP_HASH_KEY),
+    const [session, sender, manage, link, access] = await Promise.all([
+      optionalSession(c),
+      senderHash(c.req.raw, config.HASH_KEY),
       hashToken(body.manageToken),
       hashToken(body.linkToken),
       hashToken(body.accessToken),
@@ -58,7 +60,7 @@ export const shares = new Hono<AppEnv>()
     const [row] = await call(
       () => sql<{ expires_at: Date }[]>`
         select api.create_share(
-          ${body.id}, null, ${sender}, ${manage}, ${link}, ${access},
+          ${body.id}, ${session}, ${sender}, ${manage}, ${link}, ${access},
           ${body.passwordSalt === undefined ? null : decode(body.passwordSalt)},
           ${decode(body.sealedIdentity)},
           ${body.sealedLabel === undefined ? null : decode(body.sealedLabel)},
@@ -102,7 +104,7 @@ export const shares = new Hono<AppEnv>()
     const id = parse(shareId, c.req.param('id'));
     const { linkToken } = await readJson(c.req.raw, peekShareRequest);
     const [sender, link] = await Promise.all([
-      senderHash(c.req.raw, config.IP_HASH_KEY),
+      senderHash(c.req.raw, config.HASH_KEY),
       hashToken(linkToken),
     ]);
     const { sql } = services(config);
@@ -125,7 +127,7 @@ export const shares = new Hono<AppEnv>()
     const body = await readJson(c.req.raw, openShareRequest);
     const grantToken = encode(crypto.getRandomValues(new Uint8Array(32)));
     const [sender, link, access, grant] = await Promise.all([
-      senderHash(c.req.raw, config.IP_HASH_KEY),
+      senderHash(c.req.raw, config.HASH_KEY),
       hashToken(body.linkToken),
       hashToken(body.accessToken),
       hashToken(grantToken),

@@ -11,7 +11,7 @@ const schema = z
     DB: z.object({ connectionString: z.string().min(1) }),
     SUPABASE_URL: origin,
     SUPABASE_SECRET_KEY: z.string().min(20),
-    IP_HASH_KEY: z.string().min(32),
+    HASH_KEY: z.string().min(32),
   })
   .superRefine((v, ctx) => {
     if (v.APP_ENV === 'development') return;

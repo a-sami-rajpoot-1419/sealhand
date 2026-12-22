@@ -26,40 +26,21 @@ begin
 end
 $$;
 
--- Accounts ----------------------------------------------------------------------------------
+-- Sessions ----------------------------------------------------------------------------------
 
-create function api.create_vault(
-  p_user uuid, p_kdf_salt bytea, p_kdf_memory integer, p_kdf_iterations integer,
-  p_sealed_by_password bytea, p_sealed_by_recovery bytea, p_sealed_identity bytea,
-  p_sealed_signing_key bytea, p_recipient text, p_signing_public_key bytea,
-  p_recovery_token_hash bytea
-) returns void
-language plpgsql security definer set search_path = '' as $$
+-- Every account function starts here. Callers present a session, never a user id.
+create function app.require_session(p_session bytea, p_level app.session_level) returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_user uuid;
 begin
-  insert into app.profiles (user_id) values (p_user);
-  insert into app.vault_keys (
-    user_id, kdf_salt, kdf_memory, kdf_iterations, sealed_by_password, sealed_by_recovery,
-    sealed_identity, sealed_signing_key, recipient, signing_public_key, recovery_token_hash)
-  values (
-    p_user, p_kdf_salt, p_kdf_memory, p_kdf_iterations, p_sealed_by_password,
-    p_sealed_by_recovery, p_sealed_identity, p_sealed_signing_key, p_recipient,
-    p_signing_public_key, p_recovery_token_hash);
-exception
-  when unique_violation then
-    raise exception 'vault exists' using errcode = 'SH409';
+  select s.user_id into v_user from app.sessions s
+  where s.token_hash = p_session and s.expires_at > now() and s.level >= p_level;
+  if not found then
+    raise exception 'no session' using errcode = 'SH401';
+  end if;
+  return v_user;
 end
-$$;
-
-create function api.get_vault(p_user uuid)
-returns table (
-  kdf_salt bytea, kdf_memory integer, kdf_iterations integer, sealed_by_password bytea,
-  sealed_by_recovery bytea, sealed_identity bytea, sealed_signing_key bytea, recipient text,
-  signing_public_key bytea, plan_id text)
-language sql stable security definer set search_path = '' as $$
-  select v.kdf_salt, v.kdf_memory, v.kdf_iterations, v.sealed_by_password, v.sealed_by_recovery,
-         v.sealed_identity, v.sealed_signing_key, v.recipient, v.signing_public_key, p.plan_id
-  from app.vault_keys v join app.profiles p using (user_id)
-  where v.user_id = p_user
 $$;
 
 -- Shares ------------------------------------------------------------------------------------
@@ -71,19 +52,20 @@ language sql immutable set search_path = '' as $$
 $$;
 
 create function api.create_share(
-  p_id text, p_owner uuid, p_sender_hash bytea, p_manage_hash bytea, p_link_hash bytea,
+  p_id text, p_session bytea, p_sender_hash bytea, p_manage_hash bytea, p_link_hash bytea,
   p_access_hash bytea, p_password_salt bytea, p_sealed_identity bytea, p_sealed_label bytea,
   p_size bigint, p_part_count integer, p_max_opens integer, p_age_seconds integer
 ) returns timestamptz
 language plpgsql security definer set search_path = '' as $$
 declare
+  v_owner uuid := case when p_session is not null then app.require_session(p_session, 'full') end;
   v_plan app.plans;
   v_active bigint;
   v_expires timestamptz := now() + make_interval(secs => p_age_seconds);
 begin
   select pl.* into v_plan from app.plans pl
-  where pl.id = case when p_owner is null then 'anonymous'
-    else (select p.plan_id from app.profiles p where p.user_id = p_owner) end;
+  where pl.id = case when v_owner is null then 'anonymous'
+    else (select p.plan_id from app.profiles p where p.user_id = v_owner) end;
   if not found then
     raise exception 'no plan' using errcode = 'SH403';
   end if;
@@ -99,11 +81,11 @@ begin
 
   -- One sender's requests queue here, so parallel ones cannot all pass the same quota check.
   perform pg_advisory_xact_lock(
-    hashtextextended(coalesce(p_owner::text, encode(p_sender_hash, 'hex')), 0));
+    hashtextextended(coalesce(v_owner::text, encode(p_sender_hash, 'hex')), 0));
   select coalesce(sum(s.size_bytes), 0) into v_active from app.shares s
   where s.blobs_deleted_at is null
-    and case when p_owner is null then s.owner_id is null and s.sender_hash = p_sender_hash
-        else s.owner_id = p_owner end;
+    and case when v_owner is null then s.owner_id is null and s.sender_hash = p_sender_hash
+        else s.owner_id = v_owner end;
   if v_active + p_size > app.max_ciphertext(v_plan.max_active_bytes) then
     raise exception 'sender quota' using errcode = 'SH429';
   end if;
@@ -119,7 +101,7 @@ begin
     password_salt, sealed_identity, sealed_label, size_bytes, part_count, max_opens,
     upload_deadline, expires_at)
   values (
-    p_id, p_owner, p_sender_hash, p_manage_hash, p_link_hash, p_access_hash, p_password_salt,
+    p_id, v_owner, p_sender_hash, p_manage_hash, p_link_hash, p_access_hash, p_password_salt,
     p_sealed_identity, p_sealed_label, p_size, p_part_count, p_max_opens,
     least(v_expires, now() + interval '1 hour'), v_expires);
   return v_expires;
@@ -289,11 +271,13 @@ end
 $$;
 
 -- The sender proves control with the manage token, or by being the signed-in owner.
-create function api.revoke_share(p_id text, p_manage_hash bytea, p_owner uuid) returns void
+create function api.revoke_share(p_id text, p_manage_hash bytea, p_session bytea) returns void
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_owner uuid := case when p_session is not null then app.require_session(p_session, 'full') end;
 begin
   update app.shares s set state = 'revoked'
-  where s.id = p_id and (s.manage_token_hash = p_manage_hash or s.owner_id = p_owner)
+  where s.id = p_id and (s.manage_token_hash = p_manage_hash or s.owner_id = v_owner)
     and s.state in ('uploading', 'ready', 'consumed', 'revoked');
   if not found then
     raise exception 'no such share' using errcode = 'SH404';
@@ -301,7 +285,7 @@ begin
 end
 $$;
 
-create function api.list_shares(p_owner uuid, p_before timestamptz, p_limit integer)
+create function api.list_shares(p_session bytea, p_before timestamptz, p_limit integer)
 returns table (
   id text, state text, sealed_label bytea, size_bytes bigint, opens integer, max_opens integer,
   has_password boolean, created_at timestamptz, expires_at timestamptz)
@@ -312,7 +296,7 @@ language sql stable security definer set search_path = '' as $$
     s.sealed_label, s.size_bytes, s.opens, s.max_opens, s.password_salt is not null,
     s.created_at, s.expires_at
   from app.shares s
-  where s.owner_id = p_owner and (p_before is null or s.created_at < p_before)
+  where s.owner_id = app.require_session(p_session, 'full') and (p_before is null or s.created_at < p_before)
   order by s.created_at desc
   limit least(greatest(p_limit, 1), 100)
 $$;
@@ -370,24 +354,26 @@ create function api.prune() returns void
 language sql security definer set search_path = '' as $$
   delete from app.rate_limits r where r.window_start < now() - interval '2 days';
   delete from app.share_grants g where g.expires_at < now() - interval '1 hour';
+  delete from app.sessions s where s.expires_at < now();
   -- Sends without an account leave nothing behind. Account holders keep their own history.
   delete from app.shares s where s.owner_id is null
     and s.blobs_deleted_at < now() - interval '1 day';
 $$;
 
--- Hand the functions to a role that is itself subject to row-level security, then drop the
--- temporary rights that made the handover possible.
-grant sealhand_definer to current_user with set true, inherit false;
-grant create on schema api, app to sealhand_definer;
-
-do $$
+-- Run at the end of every migration that adds functions: hands them to a role that is itself
+-- subject to row-level security, and lets the Worker run only those in api.
+create procedure app.secure_functions()
+language plpgsql set search_path = '' as $$
 declare
   f record;
 begin
+  execute format('grant sealhand_definer to %I with set true, inherit false', current_user);
+  grant create on schema api, app to sealhand_definer;
   for f in
     select p.oid::regprocedure as signature, n.nspname
     from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-    where n.nspname in ('api', 'app')
+    where n.nspname in ('api', 'app') and p.prokind = 'f'
+      and p.proowner <> 'sealhand_definer'::regrole
   loop
     execute format('revoke all on function %s from public', f.signature);
     if f.nspname = 'api' then
@@ -395,7 +381,9 @@ begin
     end if;
     execute format('alter function %s owner to sealhand_definer', f.signature);
   end loop;
+  revoke create on schema api, app from sealhand_definer;
 end
 $$;
+revoke all on procedure app.secure_functions() from public;
 
-revoke create on schema api, app from sealhand_definer;
+call app.secure_functions();

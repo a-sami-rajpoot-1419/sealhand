@@ -5,6 +5,7 @@ export type Sql = postgres.Sql;
 
 const CODES: Record<string, ErrorCode> = {
   SH400: 'bad_request',
+  SH401: 'unauthenticated',
   SH403: 'forbidden',
   SH404: 'not_found',
   SH409: 'conflict',

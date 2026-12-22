@@ -18,13 +18,22 @@ Encryption happens in the browser. The server stores ciphertext and never receiv
 
 ## Run it
 
-Needs Node 22.12+, pnpm 12 and Docker (for the database tests).
+Needs Node 22.12+, pnpm 12 and Docker and the
+[Supabase CLI](https://supabase.com/docs/guides/local-development).
 
 ```bash
 pnpm install
-pnpm check
-pnpm test:db
+supabase start              # local database, storage, sign-in and test inbox
+scripts/setup-local.sh      # writes apps/api/.env
 pnpm dev
+```
+
+## Check it
+
+```bash
+pnpm check        # lint, format, types, unit tests, build
+pnpm test:db      # permissions, quotas and races on a temporary Postgres
+pnpm test:stack   # whole journeys on the local stack
 ```
 
 `pnpm test:interop` checks our files against the official [age](https://github.com/FiloSottile/age) tool.

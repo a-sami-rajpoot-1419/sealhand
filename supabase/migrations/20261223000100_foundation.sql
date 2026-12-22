@@ -41,12 +41,16 @@ insert into app.plans (id, max_file_bytes, max_age_seconds, max_active_bytes) va
 create table app.profiles (
   user_id uuid primary key references auth.users (id) on delete cascade,
   plan_id text not null default 'free' references app.plans (id),
+  -- Keyed hash, to find sign-in settings. Addresses themselves stay in Supabase Auth.
+  email_hash bytea not null unique check (octet_length(email_hash) = 32),
   created_at timestamptz not null default now()
 );
 
 -- Sealed by the browser. The server cannot open any of these.
 create table app.vault_keys (
   user_id uuid primary key references app.profiles (user_id) on delete cascade,
+  -- Chosen by the browser and mixed into everything it seals, binding values to one account.
+  account_ref text not null unique check (account_ref ~ '^[A-Za-z0-9_-]{22}$'),
   kdf_salt bytea not null check (octet_length(kdf_salt) = 16),
   kdf_memory integer not null check (kdf_memory between 65536 and 1048576),
   kdf_iterations integer not null check (kdf_iterations between 3 and 16),
@@ -54,11 +58,25 @@ create table app.vault_keys (
   sealed_by_recovery bytea not null check (octet_length(sealed_by_recovery) = 61),
   sealed_identity bytea not null check (octet_length(sealed_identity) between 30 and 512),
   sealed_signing_key bytea not null check (octet_length(sealed_signing_key) = 61),
-  recipient text not null check (recipient ~ '^age1pq1[a-z0-9]{1900,2000}$'),
+  recipient text not null check (recipient ~ '^age1pq1[a-z0-9]+$' and length(recipient) = 1959),
   signing_public_key bytea not null check (octet_length(signing_public_key) = 32),
   recovery_token_hash bytea not null check (octet_length(recovery_token_hash) = 32),
   updated_at timestamptz not null default now()
 );
+
+create type app.session_level as enum ('verified', 'full');
+
+create table app.sessions (
+  token_hash bytea primary key check (octet_length(token_hash) = 32),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  -- verified: proved control of the email only, enough to set up or recover an account.
+  -- full: also proved the password or recovery key.
+  level app.session_level not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create index sessions_user on app.sessions (user_id);
+create index sessions_expiry on app.sessions (expires_at);
 
 create type app.share_state as enum ('uploading', 'ready', 'consumed', 'revoked', 'expired');
 

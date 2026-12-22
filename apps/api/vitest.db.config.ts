@@ -15,7 +15,7 @@ export default defineConfig(async () => {
           bindings: {
             SUPABASE_URL: 'https://storage.test',
             SUPABASE_SECRET_KEY: 'fake-storage-key-for-tests',
-            IP_HASH_KEY: 'fake-ip-hash-key-for-tests-only-0000',
+            HASH_KEY: 'fake-ip-hash-key-for-tests-only-0000',
             TEST_ADMIN_URL: adminUrl,
           },
           outboundService: fakeStorage(),

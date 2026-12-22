@@ -16,6 +16,7 @@ afterAll(() => db.close());
 
 interface NewShare {
   id?: string;
+  /** Session token text of a signed-in user. */
   owner?: string | null;
   sender?: string;
   size?: number;
@@ -27,7 +28,7 @@ interface NewShare {
 async function create(options: NewShare = {}): Promise<string> {
   const { id = newId(), owner = null, size = 1000, maxOpens = null, age = 3600 } = options;
   const sender = options.sender ?? randomUUID();
-  await db.api`select api.create_share(${id}, ${owner}, ${h(sender)}, ${h('manage')},
+  await db.api`select api.create_share(${id}, ${owner && h(owner)}, ${h(sender)}, ${h('manage')},
     ${h('link')}, ${h('access')}, null, ${randomBytes(106)}, null, ${size},
     ${options.parts ?? Math.ceil(size / PART)}, ${maxOpens}, ${age})`;
   return id;
@@ -51,11 +52,27 @@ async function open(id: string, access = 'access', grant: string = randomUUID(),
   return row;
 }
 
-async function newUser(): Promise<string> {
+interface User {
+  id: string;
+  session: string;
+}
+
+async function signIn(id: string, level = 'full'): Promise<string> {
+  const session = randomUUID();
+  await db.api`select api.start_session(${id}, ${h(session)}, ${level}, 3600)`;
+  return session;
+}
+
+const createAccount = (session: string, email: string, sealed = randomBytes(61)) =>
+  db.api`select api.create_account(${h(session)}, ${h(email)}, ${newId()}, ${randomBytes(16)},
+    65536, 3, ${sealed}, ${randomBytes(61)}, ${randomBytes(106)}, ${randomBytes(61)},
+    ${`age1pq1${'q'.repeat(1952)}`}, ${randomBytes(32)}, ${h(`recovery ${email}`)})`;
+
+async function newUser(): Promise<User> {
   const id = randomUUID();
-  await db.admin`insert into auth.users values (${id})`;
-  await db.admin`insert into app.profiles (user_id) values (${id})`;
-  return id;
+  await db.admin`insert into auth.users (id) values (${id})`;
+  await createAccount(await signIn(id, 'verified'), id);
+  return { id, session: await signIn(id) };
 }
 
 async function storageUsed(): Promise<number> {
@@ -153,7 +170,7 @@ describe('uploading', () => {
     await fails(create({ age: 25 * 3600 }), 'SH400');
     await fails(create({ age: 10 }), 'SH400');
     await fails(create({ size: 100, parts: 2 }), 'SH400');
-    const owner = await newUser();
+    const { session: owner } = await newUser();
     await create({ owner, size: 50 * MB, age: 7 * 24 * 3600 });
     await fails(create({ owner, size: 51 * MB }), 'SH413');
   });
@@ -267,24 +284,98 @@ describe('opening', () => {
 describe('one user and another', () => {
   it('never see or control each other’s files', async () => {
     const [ana, ben] = [await newUser(), await newUser()];
-    const id = await ready({ owner: ana });
-    const list = (user: string) => db.api`select id from api.list_shares(${user}, null, 50)`;
+    const id = await ready({ owner: ana.session });
+    const list = (user: User) =>
+      db.api`select id from api.list_shares(${h(user.session)}, null, 50)`;
+    const revoke = (session: string | null) =>
+      db.api`select api.revoke_share(${id}, ${h('nope')}, ${session && h(session)})`;
     expect((await list(ana)).map((row): unknown => row.id)).toEqual([id]);
     expect(await list(ben)).toHaveLength(0);
-    await fails(db.api`select api.revoke_share(${id}, ${h('nope')}, ${ben})`, 'SH404');
-    await fails(db.api`select api.revoke_share(${id}, ${h('nope')}, null)`, 'SH404');
-    await db.api`select api.revoke_share(${id}, ${h('nope')}, ${ana})`;
+    await fails(revoke(ben.session), 'SH404');
+    await fails(revoke(null), 'SH404');
+    await revoke(ana.session);
+  });
+
+  it('never get each other’s vault', async () => {
+    const [ana, ben] = [await newUser(), await newUser()];
+    const vault = async (user: User) =>
+      (await db.api`select account_ref from api.get_vault(${h(user.session)})`)[0]
+        ?.account_ref as string;
+    expect(await vault(ana)).not.toBe(await vault(ben));
+    const benCode = await signIn(ben.id, 'verified');
+    const stolen = await db.api`select * from api.get_vault_for_recovery(
+      ${h(benCode)}, ${h(`recovery ${ana.id}`)})`;
+    expect(stolen).toHaveLength(0);
   });
 
   it('deleting a user revokes their files and queues the stored parts for removal', async () => {
     const user = await newUser();
-    const id = await ready({ owner: user });
-    await db.admin`delete from auth.users where id = ${user}`;
+    const id = await ready({ owner: user.session });
+    await db.admin`delete from auth.users where id = ${user.id}`;
     expect((await open(id)).status).toBe('gone');
     const [row] = await db.admin`select owner_id, sealed_label from app.shares where id = ${id}`;
     expect(row).toEqual({ owner_id: null, sealed_label: null });
     const queued = await db.api`select id from api.expired_shares(100)`;
     expect(queued.map((share): unknown => share.id)).toContain(id);
+    await fails(db.api`select * from api.get_vault(${h(user.session)})`, 'SH401');
+  });
+});
+
+describe('sessions', () => {
+  const salt = randomBytes(16);
+  const changePassword = (session: string, recovery: string | null) =>
+    db.api`select api.change_password(${h(session)}, ${recovery && h(recovery)}, ${salt}, 65536, 3,
+      ${randomBytes(61)})`;
+
+  it('with only a verified email open nothing', async () => {
+    const user = await newUser();
+    const code = await signIn(user.id, 'verified');
+    await fails(db.api`select * from api.get_vault(${h(code)})`, 'SH401');
+    await fails(db.api`select * from api.list_shares(${h(code)}, null, 10)`, 'SH401');
+    await fails(create({ owner: code }), 'SH401');
+    await fails(changePassword(code, null), 'SH401');
+    await fails(changePassword(code, 'wrong recovery key'), 'SH403');
+    await fails(
+      db.api`select api.change_recovery_key(${h(code)}, ${randomBytes(61)}, ${h('x')})`,
+      'SH401',
+    );
+  });
+
+  it('stop working when they expire or end', async () => {
+    const user = await newUser();
+    const other = await signIn(user.id);
+    await db.api`select api.end_session(${h(other)})`;
+    await fails(db.api`select * from api.get_vault(${h(other)})`, 'SH401');
+    await db.admin`update app.sessions set expires_at = now() where user_id = ${user.id}`;
+    await fails(db.api`select * from api.get_vault(${h(user.session)})`, 'SH401');
+  });
+
+  it('all end when the password changes, except the one that changed it', async () => {
+    const user = await newUser();
+    const other = await signIn(user.id);
+    await changePassword(user.session, null);
+    await db.api`select * from api.get_vault(${h(user.session)})`;
+    await fails(db.api`select * from api.get_vault(${h(other)})`, 'SH401');
+  });
+
+  it('recovery with the right key gives full access', async () => {
+    const user = await newUser();
+    const code = await signIn(user.id, 'verified');
+    await changePassword(code, `recovery ${user.id}`);
+    expect(await db.api`select * from api.get_vault(${h(code)})`).toHaveLength(1);
+    await fails(db.api`select * from api.get_vault(${h(user.session)})`, 'SH401');
+  });
+
+  it('cannot create a second account over the first', async () => {
+    const user = await newUser();
+    await fails(createAccount(await signIn(user.id, 'verified'), 'someone else'), 'SH409');
+  });
+
+  it('refuse a vault of the wrong shape', async () => {
+    const id = randomUUID();
+    await db.admin`insert into auth.users (id) values (${id})`;
+    const session = await signIn(id, 'verified');
+    await fails(createAccount(session, id, randomBytes(60)), 'SH400');
   });
 });
 
