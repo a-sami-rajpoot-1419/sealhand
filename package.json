@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --parallel typecheck",
-    "test": "pnpm -r --parallel test"
+    "test": "pnpm -r --parallel test",
+    "test:interop": "pnpm --filter @sealhand/crypto test:interop"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

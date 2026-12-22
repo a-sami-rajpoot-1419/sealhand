@@ -12,6 +12,7 @@ Encryption happens in the browser. The server stores ciphertext and never receiv
 | ----------------- | -------------------------------------------------- |
 | `apps/web`        | React interface                                    |
 | `apps/api`        | Cloudflare Worker that serves the API and the site |
+| `packages/crypto` | Encryption, with no interface or network code      |
 | `packages/shared` | Error codes and limits used by both sides          |
 
 ## Run it
@@ -23,3 +24,6 @@ pnpm install
 pnpm check
 pnpm dev
 ```
+
+`pnpm test:interop` checks our files against the official [age](https://github.com/FiloSottile/age) tool.
+It needs `AGE_BIN` set to an age 1.3+ binary.
