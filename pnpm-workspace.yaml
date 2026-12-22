@@ -1,0 +1,21 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+  - bench
+
+# Skip releases younger than 14 days: most malicious publishes are caught sooner.
+minimumReleaseAge: 20160
+strictPeerDependencies: true
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+
+overrides:
+  # Works on ESLint 10, but its declared range has not been updated.
+  eslint-plugin-jsx-a11y>eslint:peer: '10'
+
+# Only these packages may run install scripts.
+allowBuilds:
+  esbuild: true
+  workerd: true
+  sharp: false

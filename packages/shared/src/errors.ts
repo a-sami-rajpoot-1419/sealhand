@@ -1,0 +1,47 @@
+import { z } from 'zod';
+
+/**
+ * Every failure the API can report. The status and message are safe to show to anyone:
+ * they never reveal whether an account, link or file exists beyond what the caller proved.
+ */
+export const ERRORS = {
+  bad_request: { status: 400, message: 'Something in that request was not valid.' },
+  unauthenticated: { status: 401, message: 'Please sign in to continue.' },
+  invalid_credentials: { status: 401, message: 'That email or password is not right.' },
+  forbidden: { status: 403, message: 'You do not have access to that.' },
+  not_found: { status: 404, message: 'We could not find that. It may have expired.' },
+  conflict: { status: 409, message: 'That changed while you were working. Please try again.' },
+  gone: { status: 410, message: 'This link has expired or has already been used.' },
+  too_large: { status: 413, message: 'That file is larger than the limit.' },
+  locked: { status: 423, message: 'Too many wrong passwords. This link is locked for now.' },
+  rate_limited: { status: 429, message: 'Too many attempts. Please wait and try again.' },
+  internal: { status: 500, message: 'Something went wrong on our side. Please try again.' },
+  unavailable: { status: 503, message: 'We are having trouble right now. Please try again soon.' },
+  at_capacity: { status: 503, message: 'Our storage is full right now. Please try again later.' },
+} as const;
+
+export type ErrorCode = keyof typeof ERRORS;
+
+export const errorCodes = Object.keys(ERRORS) as [ErrorCode, ...ErrorCode[]];
+
+export const errorBody = z.object({
+  error: z.object({
+    code: z.enum(errorCodes),
+    message: z.string(),
+    requestId: z.string(),
+  }),
+});
+
+export type ErrorBody = z.infer<typeof errorBody>;
+
+export class AppError extends Error {
+  override readonly name = 'AppError';
+  readonly code: ErrorCode;
+  readonly retryAfterSeconds: number | undefined;
+
+  constructor(code: ErrorCode, options: { cause?: unknown; retryAfterSeconds?: number } = {}) {
+    super(ERRORS[code].message, options.cause === undefined ? {} : { cause: options.cause });
+    this.code = code;
+    this.retryAfterSeconds = options.retryAfterSeconds;
+  }
+}

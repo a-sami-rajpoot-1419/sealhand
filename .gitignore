@@ -1,34 +1,28 @@
-#env
+node_modules/
+dist/
+.wrangler/
+coverage/
+test-results/
+playwright-report/
+*.log
+*.tsbuildinfo
+
+# Secrets: only the documented examples are tracked
 .env
 .env.*
+.dev.vars
+.dev.vars.*
+!.env.example
+!.dev.vars.example
+*.pem
+*.key
 
-# Logs
-/logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+supabase/.temp/
+supabase/.branches/
+backups/
+.secops-reports/
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
+.DS_Store
+.idea/
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-.env
-.vite
-
-src/api/testSupabaseConnection.js
-results/
