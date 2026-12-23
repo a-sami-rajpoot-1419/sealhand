@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 
 /**
  * A heading that takes focus when it appears. When one step replaces another, the button that was
@@ -6,7 +6,8 @@ import { type ReactNode, useEffect, useRef } from 'react';
  */
 export function FocusHeading({ children }: { children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  // Before the step is painted. Any later, and it could take focus from someone already typing.
+  useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
     // On a phone the pressed button is often below the new heading. Moves only when it is hidden.
     heading.current?.scrollIntoView({ block: 'nearest' });

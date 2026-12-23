@@ -20,6 +20,7 @@ import {
   peekShareResponse,
   type PeekShareResponse,
   readLogResponse,
+  type ReportRequest,
   signInSettingsResponse,
   vaultResponse,
   verifyCodeResponse,
@@ -38,7 +39,12 @@ interface RequestOptions {
   signal?: AbortSignal | undefined;
   /** Only for calls that are harmless to repeat. Opening a one-time link is not. */
   retry?: boolean;
+  /** Carries part of a file, which takes minutes on a slow connection. */
+  bulk?: boolean;
 }
+
+const QUICK_MS = 30_000;
+const SLOW_MS = 5 * 60_000;
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -72,6 +78,8 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   if (options.token) headers.set('authorization', `Bearer ${options.token}`);
   if (options.json !== undefined) headers.set('content-type', 'application/json');
   const body = options.json === undefined ? options.body : JSON.stringify(options.json);
+  // Giving up early only helps when the call can be repeated.
+  const patience = options.retry && !options.bulk ? QUICK_MS : SLOW_MS;
   for (let attempt = 1; ; attempt++) {
     let error: AppError;
     try {
@@ -79,7 +87,10 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
         method: options.method ?? 'GET',
         headers,
         body: body ?? null,
-        signal: options.signal ?? null,
+        signal: AbortSignal.any([
+          AbortSignal.timeout(patience),
+          ...(options.signal ? [options.signal] : []),
+        ]),
         redirect: 'error',
       });
       if (response.ok) return response;
@@ -114,7 +125,14 @@ export const api = {
     read(createShareResponse, '/shares', { method: 'POST', json, signal }),
 
   async uploadPart(id: string, part: number, body: Blob, token: string, signal?: AbortSignal) {
-    await send(`/shares/${id}/parts/${part}`, { method: 'PUT', body, token, signal, retry: true });
+    await send(`/shares/${id}/parts/${part}`, {
+      method: 'PUT',
+      body,
+      token,
+      signal,
+      retry: true,
+      bulk: true,
+    });
   },
 
   async completeShare(id: string, sealedMetadata: string, token: string, signal?: AbortSignal) {
@@ -142,7 +160,12 @@ export const api = {
   /** Reads a whole part before returning it, so a dropped connection retries just that part. */
   async downloadPart(id: string, part: number, token: string, signal?: AbortSignal): Promise<Blob> {
     for (let attempt = 1; ; attempt++) {
-      const response = await send(`/shares/${id}/parts/${part}`, { token, signal, retry: true });
+      const response = await send(`/shares/${id}/parts/${part}`, {
+        token,
+        signal,
+        retry: true,
+        bulk: true,
+      });
       try {
         return await response.blob();
       } catch (cause) {
@@ -156,6 +179,10 @@ export const api = {
 
   async revokeShare(id: string, token: string) {
     await send(`/shares/${id}`, { method: 'DELETE', token, retry: true });
+  },
+
+  async reportFile(id: string, json: ReportRequest) {
+    await send(`/shares/${id}/report`, { method: 'POST', json, retry: true });
   },
 
   async sendCode(email: string) {

@@ -10,6 +10,7 @@ import { saveBlob } from '@/lib/download';
 import { safeFileName } from '@/lib/file-name';
 import { formatDate, formatDeadline, formatSize } from '@/lib/format';
 import { downloadSealed } from '@/lib/transfer';
+import { ReportFile } from '@/features/report/report-form';
 import type { OpenedInboxItem } from '@/workers/operations';
 import { type InboxItem, seedOf } from './use-inbox';
 
@@ -123,6 +124,7 @@ export function InboxRow({ item, onRemove }: InboxRowProps) {
           <KeepLocked name={name} copy={{ body: locked, identity: opened.identity }} />
         </>
       )}
+      <ReportFile target={{ id, secret: null }} />
     </li>
   );
 }

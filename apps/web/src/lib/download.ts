@@ -23,6 +23,8 @@ export interface StreamedDownload {
 }
 
 const WORKER_WAIT_MS = 5000;
+/** For the browser to open the download. Longer than the helper waits for our answer. */
+const REQUEST_WAIT_MS = 30_000;
 const CHECK_EVERY_MS = 2000;
 /** A busy device can answer late. A worker that was stopped restarts and says so by itself. */
 const MAX_UNANSWERED = 5;
@@ -93,18 +95,31 @@ export async function streamedDownload(
         resolve();
       };
     });
-    active.postMessage({ id, name }, [pieces.port2, reply.port2]);
+    active.postMessage({ check: id }, [reply.port2]);
     await within(ready, WORKER_WAIT_MS);
     let frame: HTMLIFrameElement | undefined;
     let stopWatching = (): void => undefined;
+    // The helper asks when the download is opened. Told any earlier, it could be restarted by the
+    // browser in between and forget.
+    const handOver = ({ data, source }: MessageEvent<{ wanted?: string }>): void => {
+      if (data.wanted !== id || !(source instanceof ServiceWorker)) return;
+      stopWatching();
+      source.postMessage({ give: id, name }, [pieces.port2]);
+      stopWatching = watchOver(source, id, onLost);
+    };
     return {
       port: pieces.port1,
       begin() {
         frame = document.createElement('iframe');
         frame.hidden = true;
         frame.src = `/download/${id}`;
+        const timer = setTimeout(onLost, REQUEST_WAIT_MS);
+        stopWatching = () => {
+          clearTimeout(timer);
+          navigator.serviceWorker.removeEventListener('message', handOver);
+        };
+        navigator.serviceWorker.addEventListener('message', handOver);
         document.body.append(frame);
-        stopWatching = watchOver(active, id, onLost);
       },
       finish() {
         stopWatching();

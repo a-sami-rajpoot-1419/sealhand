@@ -24,6 +24,8 @@ function describe(share: Share): { label: string; live: boolean } {
       return { label: 'Stopped', live: false };
     case 'expired':
       return { label: 'Expired', live: false };
+    case 'removed':
+      return { label: 'Removed after a report', live: false };
   }
 }
 

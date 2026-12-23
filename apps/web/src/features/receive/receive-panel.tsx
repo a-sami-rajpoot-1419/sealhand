@@ -10,7 +10,11 @@ import { formatDeadline, formatSize } from '@/lib/format';
 import { waitText } from '@/lib/explain';
 import { KeepLocked } from '@/components/keep-locked';
 import { PaymentView } from '@/features/payment/payment-view';
-import { type OpenedFile, type ReceiptState, useReceive } from './use-receive';
+import { ReportFile } from '@/features/report/report-form';
+import { type OpenedFile, type ReceiptState, type ReceiveState, useReceive } from './use-receive';
+
+/** The link is known to be real by now. */
+const REPORTABLE = new Set<ReceiveState['step']>(['ready', 'saved', 'payment', 'forged']);
 
 interface ReceivePanelProps {
   shareId: string;
@@ -18,11 +22,25 @@ interface ReceivePanelProps {
 }
 
 export function ReceivePanel({ shareId, secretText }: ReceivePanelProps) {
-  const { state, receipt, open, fetchFile, checkAgain, saveAgain } = useReceive(
-    shareId,
-    secretText,
+  const receive = useReceive(shareId, secretText);
+  return (
+    <>
+      <Step {...receive} />
+      {REPORTABLE.has(receive.state.step) && (
+        <ReportFile target={{ id: shareId, secret: secretText }} />
+      )}
+    </>
   );
+}
 
+function Step({
+  state,
+  receipt,
+  open,
+  fetchFile,
+  checkAgain,
+  saveAgain,
+}: ReturnType<typeof useReceive>) {
   switch (state.step) {
     case 'checking':
       return (
