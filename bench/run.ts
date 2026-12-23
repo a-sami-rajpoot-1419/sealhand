@@ -6,10 +6,10 @@
  */
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createReadStream, createWriteStream, openAsBlob } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join } from 'node:path';
+import { extname, join, relative, sep } from 'node:path';
 import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { type BrowserType, chromium, firefox, webkit } from '@playwright/test';
@@ -119,14 +119,19 @@ async function serve(folder: string) {
     '.js': 'text/javascript',
     '.wasm': 'application/wasm',
   };
+  // Read beforehand, so that no request can ask for anything else on this computer.
   const files = new Map<string, Buffer>();
+  for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    files.set(`/${relative(folder, path).split(sep).join('/')}`, await readFile(path));
+  }
   const server = createServer((request, response) => {
     const path = request.url === '/' ? '/index.html' : (request.url ?? '');
-    void (async () => {
-      const body = files.get(path) ?? (await readFile(join(folder, path)));
-      files.set(path, body);
+    const body = files.get(path);
+    if (!body) response.writeHead(404).end();
+    else
       response.writeHead(200, { 'content-type': types[extname(path)] ?? 'text/plain' }).end(body);
-    })().catch(() => response.writeHead(404).end());
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();

@@ -4,7 +4,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 
@@ -12,16 +12,15 @@ const root = join(import.meta.dirname, '..');
 const file = process.argv[2] ?? join(root, '.env.production');
 const say = (text: string): boolean => process.stdout.write(`${text}\n`);
 
-if (!existsSync(file)) {
-  const text = readFileSync(join(root, '.env.production.example'), 'utf8')
-    .replace(/^HASH_KEY=$/m, `HASH_KEY=${randomBytes(32).toString('base64')}`)
-    .replace(
-      /^API_DATABASE_PASSWORD=$/m,
-      `API_DATABASE_PASSWORD=${randomBytes(32).toString('hex')}`,
-    );
+const fresh = readFileSync(join(root, '.env.production.example'), 'utf8')
+  .replace(/^HASH_KEY=$/m, `HASH_KEY=${randomBytes(32).toString('base64')}`)
+  .replace(/^API_DATABASE_PASSWORD=$/m, `API_DATABASE_PASSWORD=${randomBytes(32).toString('hex')}`);
+try {
   // "wx" never overwrites, so a HASH_KEY in use cannot be lost here.
-  writeFileSync(file, text, { mode: 0o600, flag: 'wx' });
+  writeFileSync(file, fresh, { mode: 0o600, flag: 'wx' });
   say(`Made ${file}`);
+} catch (error) {
+  if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
 }
 
 const env = parseEnv(readFileSync(file, 'utf8'));
