@@ -13,6 +13,7 @@ playwright-report/
 .dev.vars
 .dev.vars.*
 !.env.example
+!.env.production.example
 !.dev.vars.example
 *.pem
 *.key
