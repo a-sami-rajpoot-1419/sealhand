@@ -26,3 +26,6 @@ backups/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Fetched or built by the benchmark
+bench/.cache/

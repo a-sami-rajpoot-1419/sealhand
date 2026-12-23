@@ -183,6 +183,7 @@ settings:
 
 overrides:
   eslint-plugin-jsx-a11y>eslint:peer: '10'
+  libsodium-wrappers>libsodium: 0.7.10
 
 importers:
 
@@ -325,6 +326,27 @@ importers:
       vite:
         specifier: ^8.0.0
         version: 8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)
+
+  bench:
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.65.0
+        version: 1.65.0
+      '@sealhand/crypto':
+        specifier: workspace:*
+        version: link:../packages/crypto
+      '@types/libsodium-wrappers':
+        specifier: 0.7.10
+        version: 0.7.10
+      libsodium-wrappers:
+        specifier: 0.7.10
+        version: 0.7.10
+      vite:
+        specifier: ^8.0.0
+        version: 8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.7
 
   e2e:
     devDependencies:
@@ -1508,6 +1530,9 @@ packages:
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
 
+  '@types/libsodium-wrappers@0.7.10':
+    resolution: {integrity: sha512-BqI9B92u+cM3ccp8mpHf+HzJ8fBlRwdmyd6+fz3p99m3V6ifT5O3zmOMi612PGkpeFeG/G6loxUnzlDNhfjPSA==}
+
   '@types/node-fetch@2.6.13':
     resolution: {integrity: sha512-QGpRVpzSaUs30JBSGPjOg4Uveu384erbHBoT1zeONvyCfwQxIkUshLAOqN/k9EjGviPRmWTTe6aH2qySWKTVSw==}
 
@@ -2404,6 +2429,12 @@ packages:
   levn@0.4.1:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
+
+  libsodium-wrappers@0.7.10:
+    resolution: {integrity: sha512-pO3F1Q9NPLB/MWIhehim42b/Fwb30JNScCNh8TcQ/kIc+qGLQch8ag8wb0keK3EP5kbGakk1H8Wwo7v+36rNQg==}
+
+  libsodium@0.7.10:
+    resolution: {integrity: sha512-eY+z7hDrDKxkAK+QKZVNv92A5KYkxfvIshtBJkmg5TSiCnYqZP3i9OO9whE79Pwgm4jGaoHgkM4ao/b9Cyu4zQ==}
 
   lightningcss-android-arm64@1.33.0:
     resolution: {integrity: sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==}
@@ -4083,6 +4114,8 @@ snapshots:
 
   '@types/json-schema@7.0.15': {}
 
+  '@types/libsodium-wrappers@0.7.10': {}
+
   '@types/node-fetch@2.6.13':
     dependencies:
       '@types/node': 24.19.4
@@ -5172,6 +5205,12 @@ snapshots:
     dependencies:
       prelude-ls: 1.2.1
       type-check: 0.4.0
+
+  libsodium-wrappers@0.7.10:
+    dependencies:
+      libsodium: 0.7.10
+
+  libsodium@0.7.10: {}
 
   lightningcss-android-arm64@1.33.0:
     optional: true

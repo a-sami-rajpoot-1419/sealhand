@@ -18,6 +18,8 @@
     "test": "pnpm -r --parallel test",
     "site:hashes": "node scripts/site-hashes.ts",
     "site:check": "node scripts/site-hashes.ts",
+    "bench": "pnpm --filter @sealhand/bench bench",
+    "bench:full": "pnpm --filter @sealhand/bench bench --full",
     "release:check": "node scripts/release-check.ts",
     "moderate": "pnpm --silent --filter @sealhand/db moderate",
     "test:interop": "pnpm --filter @sealhand/crypto test:interop",
