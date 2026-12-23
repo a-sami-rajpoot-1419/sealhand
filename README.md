@@ -36,8 +36,9 @@ Found a security problem? See [SECURITY.md](SECURITY.md). Want to help? See [CON
 
 ## How fast it is
 
-Sealing the largest file you can send takes about a second on a laptop. A native program is many times
-faster, and hat.sh is faster for files of hundreds of megabytes. All numbers, also the bad ones, are in
+Sealing the largest file you can send takes 0.9 to 1.5 seconds on a laptop, depending on the browser. A
+native program is many times faster. hat.sh is faster for files of hundreds of megabytes, and in the
+engine of Safari already at 50 MB. All numbers, also the bad ones, are in
 [docs/benchmarks.md](docs/benchmarks.md), and `pnpm bench` repeats the main ones in about a minute.
 
 ## Run it
