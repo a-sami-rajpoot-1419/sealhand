@@ -12,7 +12,7 @@ it.each([
   [26_214_400, '25 MB'],
   [27_000_000, '25.7 MB'],
 ])('formats %i bytes as %s', (bytes, text) => {
-  expect(formatSize(bytes)).toBe(text);
+  expect(formatSize(bytes)).toBe(text.replace(/ (?=[KMG]B)/, '\u00a0'));
 });
 
 it.each([

@@ -1,6 +1,8 @@
 import { AppError } from '@sealhand/shared';
 import { WorkerError } from './crypto-client';
 
+const OFFLINE = 'You are offline. Reconnect and try again.';
+
 const WORKER_MESSAGES: Record<string, string> = {
   unreadable: 'We could not read that file. It may have been moved or changed. Choose it again.',
   wrong_key: 'That did not unlock it. Check the password and try again.',
@@ -9,6 +11,7 @@ const WORKER_MESSAGES: Record<string, string> = {
   // Measured in WebKit: a frozen page often stays frozen after a reload, but a new tab works.
   stalled:
     'Your browser stopped responding part way. Try again, and if it stops again, use a new tab.',
+  worker: 'Part of this page could not be loaded. Check your connection and try again.',
   cancelled: 'The download was cancelled in your browser. Try again when you are ready.',
   download_lost:
     'Your browser stopped the download part way, so delete the unfinished file and try again.',
@@ -34,13 +37,15 @@ export function explain(error: unknown): string {
       return `Too many wrong passwords. Try again in ${waitText(error.retryAfterSeconds)}.`;
     }
     if (error.code === 'unavailable' && !navigator.onLine) {
-      return 'You are offline. Reconnect and try again.';
+      return OFFLINE;
     }
     return error.message;
   }
   if (error instanceof WorkerError && WORKER_MESSAGES[error.code]) {
     return WORKER_MESSAGES[error.code] ?? '';
   }
+  // Some code is only fetched when it is needed, and that fails in many ways without a connection.
+  if (!navigator.onLine) return OFFLINE;
   // eslint-disable-next-line no-console -- unexpected, so keep the details for a bug report
   console.error(error);
   return 'Something went wrong in your browser. Reload the page, or try a different browser.';
