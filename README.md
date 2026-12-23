@@ -79,3 +79,13 @@ pnpm release:check
 
 It fails while something is still a placeholder: the operator's name and contact, the site's address or the
 production database. How to publish new terms: [docs/publishing.md](docs/publishing.md).
+
+## License and citation
+
+Copyright 2026 Abdul Sami. The code, documents and benchmark data are under the [Apache License 2.0](LICENSE).
+You may use, change and share them, also commercially, if you keep the license and the [notice](NOTICE). The
+license does not cover the name Sealhand or its logo. Packages we depend on keep their own licenses.
+
+To cite Sealhand, use "Cite this repository" on GitHub or [CITATION.cff](CITATION.cff). For the benchmark, also
+name the date and the commit at the top of [docs/benchmarks.md](docs/benchmarks.md), because the numbers belong
+to that code and that computer.
