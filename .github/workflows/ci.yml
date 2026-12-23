@@ -20,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, 'format:check', typecheck, test, 'test:db', build]
+        # "check" is lint, format, types, unit tests and the build, all at once.
+        task: [check, 'test:db']
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
@@ -75,8 +76,11 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      # The slowest part, so each browser's tests are shared out over three machines. GitHub's free
+      # plan runs 20 jobs at once. This file starts 16 before the last one.
       matrix:
         engine: [chromium, firefox, webkit]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
@@ -89,7 +93,7 @@ jobs:
       - run: supabase start
       - run: scripts/setup-local.sh
       - run: pnpm --filter @sealhand/e2e exec playwright install --with-deps ${{ matrix.engine }}
-      - run: pnpm test:e2e --project=${{ matrix.engine }} --project=${{ matrix.engine }}-phone
+      - run: pnpm test:e2e --project=${{ matrix.engine }} --project=${{ matrix.engine }}-phone --shard=${{ matrix.part }}/3
 
   reproducible:
     runs-on: ubuntu-latest
