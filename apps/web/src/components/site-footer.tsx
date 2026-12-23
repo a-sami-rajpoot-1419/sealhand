@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { SITE } from '@/content/site';
+import { OPERATOR, PROFILES, SITE } from '@/content/site';
 
 const GROUPS = [
   {
@@ -15,7 +15,9 @@ const GROUPS = [
     links: [
       ['/help', 'All questions'],
       ['/help/encryption', 'Who can see your files'],
+      ['/benchmarks', 'How fast it is'],
       ['/report', 'Report a file'],
+      ['/about', 'Who makes Sealhand'],
     ],
   },
   {
@@ -59,6 +61,22 @@ export function SiteFooter() {
           </a>{' '}
           is public.
         </p>
+        <div className="mt-6 flex flex-wrap items-baseline gap-x-6 gap-y-1 border-t border-deep-border pt-6 text-sm">
+          <p>Made by {OPERATOR.name}</p>
+          <ul aria-label={`${OPERATOR.name} elsewhere`} className="flex flex-wrap gap-x-5">
+            {PROFILES.map(({ name, url }) => (
+              <li key={name}>
+                <a
+                  href={url}
+                  rel="noreferrer me"
+                  className="inline-block py-1.5 text-deep-muted underline-offset-4 hover:underline"
+                >
+                  {name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </footer>
   );

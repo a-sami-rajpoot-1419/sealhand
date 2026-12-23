@@ -30,6 +30,16 @@ export const PAGES: Record<string, PageInfo> = {
     description:
       'Open files locked by Sealhand on your own computer with the free age tool, even if this site is gone. Three steps and one command.',
   },
+  '/benchmarks': {
+    title: 'How fast is Sealhand?',
+    description:
+      'Measured times and memory for encrypting files with Sealhand, age, hat.sh and the browser itself, and the size limits of other services.',
+  },
+  '/about': {
+    title: 'Who makes Sealhand',
+    description:
+      'Sealhand is made by Abdul Sami, an independent developer. Who is behind it, what it is, what it is not, and how to get in touch.',
+  },
   '/report': {
     title: 'Report a file',
     description:

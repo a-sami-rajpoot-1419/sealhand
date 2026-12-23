@@ -12,6 +12,8 @@ export interface Results {
   commit: string;
   /** Whether the measured code differed from that commit. */
   changed: boolean;
+  /** What a reader has to know about this run, such as results that were left out. */
+  note?: string;
   machine: {
     cpu: string;
     cores: number;

@@ -48,7 +48,7 @@ const text = `# Benchmarks
 
 Written by \`pnpm bench:docs\` from \`bench/results/published.json\`, which holds every single run.
 
-Measured on ${about.date} at commit \`${about.commit}\`${about.changed ? ' **with uncommitted changes**' : ''}, on ${machine.cpu}, ${machine.cores} threads, ${machine.memoryGiB} GiB of memory, ${machine.system}, ${machine.governor ? `power setting "${machine.governor}", ` : ''}load ${machine.loadAtStart.toFixed(1)} at the start. This was a laptop in normal use, not a quiet test machine.
+Measured on ${about.date} at commit \`${about.commit}\`${about.changed ? ' **with uncommitted changes**' : ''}, on ${machine.cpu}, ${machine.cores} threads, ${machine.memoryGiB} GiB of memory, ${machine.system}, ${machine.governor ? `power setting "${machine.governor}", ` : ''}load ${machine.loadAtStart.toFixed(1)} at the start. This was a laptop in normal use, not a quiet test machine.${about.note ? `\n\n**${about.note}**` : ''}
 
 Versions: ${Object.entries(versions)
   .map(([name, version]) => `${NAMES[name] ?? name} ${version}`)
