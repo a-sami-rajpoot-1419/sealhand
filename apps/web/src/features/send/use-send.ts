@@ -1,8 +1,10 @@
-import { formatLink, randomBytes, toBase64Url } from '@sealhand/crypto';
+import { formatLink, randomBytes, sealNote, toBase64Url, utf8 } from '@sealhand/crypto';
 import { AppError, LIMITS, partCount } from '@sealhand/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAccount } from '@/features/account/account-context';
 import { api } from '@/lib/api';
-import { SealError, sealInWorker } from '@/lib/crypto-client';
+import { runCrypto } from '@/lib/crypto-client';
+import { explain } from '@/lib/explain';
 
 export interface SendOptions {
   password: string | null;
@@ -27,24 +29,13 @@ export type SendState =
   | { step: 'sent'; sent: SentFile }
   | { step: 'failed'; message: string };
 
-function explain(error: unknown): string {
-  if (error instanceof AppError) {
-    if (error.code === 'rate_limited' && error.retryAfterSeconds) {
-      const minutes = Math.ceil(error.retryAfterSeconds / 60);
-      return `You have sent a lot of files. Please wait ${minutes} min and try again.`;
-    }
-    if (error.code === 'unavailable' && !navigator.onLine) {
-      return 'You are offline. Reconnect and try again. Your file is still here.';
-    }
-    return error.message;
-  }
-  if (error instanceof SealError && error.message === 'unreadable') {
-    return 'We could not read that file. It may have been moved or changed. Choose it again.';
-  }
-  return 'Your browser could not encrypt that file. Update your browser or try a different one.';
+/** A failure the person has to know about, already in plain words. */
+class SendStopped extends Error {
+  override readonly name = 'SendStopped';
 }
 
 export function useSend() {
+  const { status, account, expire } = useAccount();
   const [state, setState] = useState<SendState>({ step: 'choosing' });
   const running = useRef<AbortController | null>(null);
 
@@ -55,25 +46,33 @@ export function useSend() {
     setState({ step: 'choosing' });
   }, []);
 
-  const send = useCallback(async (file: File, options: SendOptions) => {
-    const controller = new AbortController();
-    running.current = controller;
-    const { signal } = controller;
-    let abandon: (() => void) | undefined;
-    const manageToken = toBase64Url(randomBytes(32));
-    try {
-      setState({ step: 'sealing', progress: 0 });
-      const sealed = await sealInWorker(
-        { kind: 'seal', file, password: options.password },
-        (bytes) => {
-          setState({ step: 'sealing', progress: file.size ? bytes / file.size : 1 });
-        },
-        signal,
-      );
-      const { size } = sealed.body;
-      setState({ step: 'uploading', progress: 0 });
-      const { expiresAt } = await api.createShare(
-        {
+  const send = useCallback(
+    async (file: File, options: SendOptions) => {
+      const controller = new AbortController();
+      running.current = controller;
+      const { signal } = controller;
+      let abandon: (() => void) | undefined;
+      const manageToken = toBase64Url(randomBytes(32));
+      try {
+        setState({ step: 'sealing', progress: 0 });
+        const sealed = await runCrypto(
+          'seal',
+          { file, password: options.password },
+          {
+            signal,
+            onProgress: (bytes) => {
+              setState({ step: 'sealing', progress: file.size ? bytes / file.size : 1 });
+            },
+          },
+        );
+        const { size } = sealed.body;
+        setState({ step: 'uploading', progress: 0 });
+        const sealedLabel =
+          account &&
+          toBase64Url(
+            await sealNote(account.accountRef, account.vault, sealed.id, utf8(file.name)),
+          );
+        const request = {
           id: sealed.id,
           manageToken,
           ...sealed.tokens,
@@ -82,43 +81,60 @@ export function useSend() {
           size,
           ...(options.once && { maxOpens: 1 }),
           ageSeconds: options.ageSeconds,
-        },
-        signal,
-      );
-      abandon = () => {
-        // Frees the space now. If this fails too, the server clears unfinished uploads later.
-        api.revokeShare(sealed.id, manageToken).catch((error: unknown) => {
-          // eslint-disable-next-line no-console -- harmless to the sender, useful when debugging
-          console.warn('Could not remove the unfinished upload', error);
+          ...(sealedLabel && { sealedLabel }),
+        };
+        const create = () => api.createShare(request, signal);
+        const { expiresAt } = await create().catch(async (error: unknown) => {
+          if (!(error instanceof AppError) || error.code !== 'unauthenticated') throw error;
+          // The browser still holds a cookie for a session that has ended. Clear it.
+          await api.signOut();
+          expire();
+          if (status === 'in') {
+            throw new SendStopped(
+              'You have been signed out. Sign in again, or send without an account.',
+            );
+          }
+          return create();
         });
-      };
-      const parts = partCount(size);
-      for (let part = 0; part < parts; part++) {
-        const start = part * LIMITS.partBytes;
-        const body = sealed.body.slice(start, start + LIMITS.partBytes);
-        await api.uploadPart(sealed.id, part, body, manageToken, signal);
-        setState({ step: 'uploading', progress: (part + 1) / parts });
+        abandon = () => {
+          // Frees the space now. If this fails too, the server clears unfinished uploads later.
+          api.revokeShare(sealed.id, manageToken).catch((error: unknown) => {
+            // eslint-disable-next-line no-console -- harmless to the sender, useful when debugging
+            console.warn('Could not remove the unfinished upload', error);
+          });
+        };
+        const parts = partCount(size);
+        for (let part = 0; part < parts; part++) {
+          const start = part * LIMITS.partBytes;
+          const body = sealed.body.slice(start, start + LIMITS.partBytes);
+          await api.uploadPart(sealed.id, part, body, manageToken, signal);
+          setState({ step: 'uploading', progress: (part + 1) / parts });
+        }
+        await api.completeShare(sealed.id, sealed.sealedMetadata, manageToken, signal);
+        setState({
+          step: 'sent',
+          sent: {
+            id: sealed.id,
+            link: formatLink(window.location.origin, sealed.id, sealed.secret),
+            name: file.name,
+            size: file.size,
+            expiresAt,
+            digest: sealed.digest,
+            options,
+            manageToken,
+          },
+        });
+      } catch (error) {
+        abandon?.();
+        if (signal.aborted) return;
+        setState({
+          step: 'failed',
+          message: error instanceof SendStopped ? error.message : explain(error),
+        });
       }
-      await api.completeShare(sealed.id, sealed.sealedMetadata, manageToken, signal);
-      setState({
-        step: 'sent',
-        sent: {
-          id: sealed.id,
-          link: formatLink(window.location.origin, sealed.id, sealed.secret),
-          name: file.name,
-          size: file.size,
-          expiresAt,
-          digest: sealed.digest,
-          options,
-          manageToken,
-        },
-      });
-    } catch (error) {
-      abandon?.();
-      if (signal.aborted) return;
-      setState({ step: 'failed', message: explain(error) });
-    }
-  }, []);
+    },
+    [status, account, expire],
+  );
 
   return { state, send, reset };
 }

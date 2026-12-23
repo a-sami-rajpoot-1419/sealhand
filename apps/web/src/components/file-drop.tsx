@@ -3,11 +3,13 @@ import { useId, useState } from 'react';
 import { cn } from '@/lib/cn';
 
 interface FileDropProps {
-  limitLabel: string;
+  title: string;
+  /** Follows "or drop it here." */
+  detail: string;
   onFiles: (files: File[]) => void;
 }
 
-export function FileDrop({ limitLabel, onFiles }: FileDropProps) {
+export function FileDrop({ title, detail, onFiles }: FileDropProps) {
   const id = useId();
   const [over, setOver] = useState(false);
   const leave = (): void => {
@@ -24,10 +26,10 @@ export function FileDrop({ limitLabel, onFiles }: FileDropProps) {
     >
       <FileUp aria-hidden className="size-8 text-primary" strokeWidth={1.6} />
       <label htmlFor={id} className="text-xl font-semibold tracking-tight">
-        Choose a file to seal
+        {title}
       </label>
       <p id={`${id}-help`} className="text-base text-muted-foreground">
-        or drop it here. {limitLabel}
+        or drop it here. {detail}
       </p>
       {/* Covers the whole area, because browsers already accept clicks and drops on a file input.
           It takes several files only so we can explain the limit instead of dropping some. */}

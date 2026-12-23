@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { passwordProblem } from '@/features/account/password-rules';
+import { safeFileName } from './file-name';
 import { formatDeadline, formatSize } from './format';
 import { BRAND_SEED, drawSeal } from './seal';
 
@@ -27,4 +29,25 @@ it('draws the same seal for the same file and a different one after any change',
   other[0] = 41;
   expect(drawSeal(BRAND_SEED)).toEqual(drawSeal(BRAND_SEED.slice()));
   expect(drawSeal(other)).not.toEqual(drawSeal(BRAND_SEED));
+});
+
+it.each([
+  ['report.pdf', 'report.pdf'],
+  ['../../etc/passwd', '_.._etc_passwd'],
+  ['C:\\temp\\a.txt', 'C__temp_a.txt'],
+  ['invoice\u202efdp.exe', 'invoicefdp.exe'],
+  ['a\u0000b\nc.txt', 'abc.txt'],
+  ['...', 'file'],
+  ['Straße 你好.txt', 'Straße 你好.txt'],
+])('makes the file name %j safe', (name, safe) => {
+  expect(safeFileName(name)).toBe(safe);
+});
+
+it.each([
+  ['short', false],
+  ['aaaaaaaaaaaaaaaa', false],
+  ['samira.k-loves-tea', false],
+  ['copper lantern orbit', true],
+])('judges the password %j', (password, accepted) => {
+  expect(passwordProblem(password, 'samira.k@example.com') === null).toBe(accepted);
 });

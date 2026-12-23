@@ -1,4 +1,4 @@
-import { SecurityTint } from '@/components/security-tint';
+import { Hero } from '@/components/hero';
 import { SendPanel } from '@/features/send/send-panel';
 
 const STEPS = [
@@ -27,23 +27,14 @@ const VISIBLE = [
 export function HomePage() {
   return (
     <>
-      <section className="relative isolate overflow-hidden bg-field text-field-foreground">
-        <SecurityTint className="absolute inset-0 -z-10 opacity-15" />
-        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-10 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-16 lg:pb-28 lg:pt-16">
-          <div className="max-w-xl lg:pt-10">
-            <h1 className="text-5xl font-semibold leading-[1.04] sm:text-6xl lg:text-7xl">
-              Send files only they can open.
-            </h1>
-            <p className="mt-6 text-xl leading-relaxed text-field-muted">
-              Sealhand locks your file on your own device and gives you a link. We store the locked
-              copy and never hold the key.
-            </p>
-          </div>
-          <div className="rounded-2xl bg-card p-5 text-card-foreground shadow-sheet sm:p-8">
-            <SendPanel />
-          </div>
-        </div>
-      </section>
+      <title>Sealhand: send files only they can open</title>
+      <Hero
+        size="large"
+        title="Send files only they can open."
+        lead="Sealhand locks your file on your own device and gives you a link. We store the locked copy and never hold the key."
+      >
+        <SendPanel />
+      </Hero>
 
       <section id="how-it-works">
         <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-20">

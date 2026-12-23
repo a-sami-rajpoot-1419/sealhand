@@ -1,28 +1,116 @@
-import { createBrowserRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router';
+import { useEffect, useRef } from 'react';
+import {
+  createBrowserRouter,
+  Link,
+  Outlet,
+  type RouteObject,
+  RouterProvider,
+  ScrollRestoration,
+  useLocation,
+} from 'react-router';
 import { SiteHeader } from '@/components/site-header';
+import { AccountLayout } from '@/features/account/account-layout';
+import { AccountProvider } from '@/features/account/account-provider';
 import { HomePage } from '@/pages/home';
+import { CrashPage, NotFoundPage } from '@/pages/problem';
 
-export function Layout() {
+/** A new page loads without a browser navigation, so screen readers are told by moving focus. */
+function useFocusOnNavigation() {
+  const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const shown = useRef(pathname);
+  useEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    // A page that already placed focus itself knows better.
+    if (!main.current?.contains(document.activeElement)) {
+      main.current?.focus({ preventScroll: true });
+    }
+  }, [pathname]);
+  return main;
+}
+
+function Layout() {
+  const main = useFocusOnNavigation();
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
-      <main id="main" className="flex-1">
+      <main ref={main} id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         <Outlet />
       </main>
-      <footer className="border-t border-deep-border bg-deep">
-        <p className="mx-auto max-w-6xl px-5 py-8 text-sm text-deep-muted sm:px-8">
-          Sealhand is in development and has not been audited by an outside party yet.
-        </p>
+      <footer className="border-t border-deep-border bg-deep text-deep-muted">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-8 text-sm sm:px-8">
+          <p>Sealhand is in development and has not been audited by an outside party yet.</p>
+          <nav aria-label="Footer" className="flex gap-6">
+            <Link to="/lock" className="underline-offset-4 hover:underline">
+              Lock without sending
+            </Link>
+            <a href="/#how-it-works" className="underline-offset-4 hover:underline">
+              How it works
+            </a>
+          </nav>
+        </div>
       </footer>
       <ScrollRestoration />
     </div>
   );
 }
 
+const pages: RouteObject[] = [
+  { index: true, element: <HomePage /> },
+  {
+    path: 's/:shareId',
+    lazy: async () => ({ Component: (await import('@/pages/receive')).ReceivePage }),
+  },
+  { path: 'lock', lazy: async () => ({ Component: (await import('@/pages/local')).LocalPage }) },
+  {
+    path: 'sign-up',
+    lazy: async () => ({ Component: (await import('@/pages/sign-up')).SignUpPage }),
+  },
+  {
+    path: 'sign-in',
+    lazy: async () => ({ Component: (await import('@/pages/sign-in')).SignInPage }),
+  },
+  {
+    path: 'recover',
+    lazy: async () => ({ Component: (await import('@/pages/recover')).RecoverPage }),
+  },
+  {
+    path: 'account',
+    element: <AccountLayout />,
+    children: [
+      {
+        index: true,
+        lazy: async () => ({ Component: (await import('@/pages/account')).AccountPage }),
+      },
+      {
+        path: 'settings',
+        lazy: async () => ({ Component: (await import('@/pages/settings')).SettingsPage }),
+      },
+    ],
+  },
+  {
+    path: 'account-deleted',
+    lazy: async () => ({
+      Component: (await import('@/pages/account-deleted')).AccountDeletedPage,
+    }),
+  },
+  { path: '*', element: <NotFoundPage /> },
+];
+
 const router = createBrowserRouter([
-  { element: <Layout />, children: [{ index: true, element: <HomePage /> }] },
+  {
+    element: <Layout />,
+    // Nothing to show while the first page's code loads. It is small and same-origin.
+    hydrateFallbackElement: <></>,
+    children: [{ errorElement: <CrashPage />, children: pages }],
+  },
 ]);
 
 export function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <AccountProvider>
+      <RouterProvider router={router} />
+    </AccountProvider>
+  );
 }

@@ -1,24 +1,32 @@
 import { LIMITS } from '@sealhand/shared';
-import { File as FileIcon, TriangleAlert, X } from 'lucide-react';
 import { type SubmitEvent, useId, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { ChosenFile } from '@/components/chosen-file';
 import { CopyField } from '@/components/copy-field';
+import { FileDrop } from '@/components/file-drop';
 import { FocusHeading } from '@/components/focus-heading';
+import { FormError } from '@/components/form-error';
 import { Seal } from '@/components/seal';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { TextField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Working } from '@/components/working';
+import { useAccount } from '@/features/account/account-context';
 import { api } from '@/lib/api';
 import { formatDeadline, formatSize } from '@/lib/format';
-import { FileDrop } from './file-drop';
 import { type SendOptions, type SentFile, useSend } from './use-send';
 
-const LIMIT = LIMITS.anonymous.fileBytes;
-const LIFETIMES = [
-  { seconds: 3600, label: '1 hour' },
-  { seconds: 6 * 3600, label: '6 hours' },
-  { seconds: 24 * 3600, label: '24 hours' },
+const HOUR = 3600;
+const ANONYMOUS_LIFETIMES = [
+  { seconds: HOUR, label: '1 hour' },
+  { seconds: 6 * HOUR, label: '6 hours' },
+  { seconds: 24 * HOUR, label: '24 hours' },
+];
+const ACCOUNT_LIFETIMES = [
+  { seconds: HOUR, label: '1 hour' },
+  { seconds: 24 * HOUR, label: '1 day' },
+  { seconds: 7 * 24 * HOUR, label: '7 days' },
 ];
 const MIN_PASSWORD = 8;
 
@@ -30,25 +38,28 @@ interface Draft {
 }
 const DEFAULTS: Draft = { once: true, ageSeconds: 24 * 3600, protect: false, password: '' };
 
-function problemWith(files: File[]): string | null {
+function problemWith(files: File[], limit: number): string | null {
   const [file] = files;
   if (!file) return null;
   if (files.length > 1) return 'Send one file at a time. To send several, zip them first.';
-  if (file.size > LIMIT) {
-    return `${file.name} is ${formatSize(file.size)}. The limit is ${formatSize(LIMIT)}.`;
+  if (file.size > limit) {
+    return `${file.name} is ${formatSize(file.size)}. The limit is ${formatSize(limit)}.`;
   }
   return null;
 }
 
 export function SendPanel() {
   const { state, send, reset } = useSend();
+  const { status, account } = useAccount();
+  const signedIn = status === 'in';
+  const limit = LIMITS[signedIn ? 'account' : 'anonymous'].fileBytes;
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // Kept here so that cancelling or a failed upload does not lose what was typed.
   const [draft, setDraft] = useState<Draft>(DEFAULTS);
 
   const choose = (files: File[]): void => {
-    const found = problemWith(files);
+    const found = problemWith(files, limit);
     setProblem(found);
     if (!found && files[0]) setFile(files[0]);
   };
@@ -63,22 +74,40 @@ export function SendPanel() {
   if (state.step === 'sent') return <Sent sent={state.sent} onAgain={clear} />;
 
   if (state.step === 'sealing' || state.step === 'uploading') {
-    return <Working step={state.step} progress={state.progress} onCancel={reset} />;
+    const sealing = state.step === 'sealing';
+    return (
+      <Working
+        title={sealing ? 'Sealing your file' : 'Uploading the sealed file'}
+        detail={
+          sealing
+            ? 'This happens on your device. Nothing has been sent yet.'
+            : 'Only the encrypted version leaves your device. Keep this page open.'
+        }
+        progress={state.progress}
+        onCancel={reset}
+      />
+    );
   }
 
   const message = state.step === 'failed' ? state.message : problem;
   return (
     <div className="space-y-5">
-      {message && (
-        <Alert variant="destructive">
-          <TriangleAlert aria-hidden />
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
+      <FormError message={message} />
+      {file && signedIn && !account && (
+        <p className="text-sm text-muted-foreground">
+          Your account is locked since the page was reloaded, so this file will be listed without a
+          name.{' '}
+          <Link to="/account" className="text-foreground underline">
+            Unlock it first
+          </Link>{' '}
+          to keep the name.
+        </p>
       )}
       {file ? (
         <Options
           file={file}
           draft={draft}
+          lifetimes={signedIn ? ACCOUNT_LIFETIMES : ANONYMOUS_LIFETIMES}
           onChange={(change) => {
             setDraft((current) => ({ ...current, ...change }));
           }}
@@ -88,7 +117,11 @@ export function SendPanel() {
           }}
         />
       ) : (
-        <FileDrop limitLabel={`Up to ${formatSize(LIMIT)}, no account needed.`} onFiles={choose} />
+        <FileDrop
+          title="Choose a file to seal"
+          detail={`Up to ${formatSize(limit)}${signedIn ? '' : ', no account needed'}.`}
+          onFiles={choose}
+        />
       )}
     </div>
   );
@@ -97,13 +130,18 @@ export function SendPanel() {
 interface OptionsProps {
   file: File;
   draft: Draft;
+  lifetimes: typeof ANONYMOUS_LIFETIMES;
   onChange: (change: Partial<Draft>) => void;
   onRemove: () => void;
   onSend: (options: SendOptions) => void;
 }
 
-function Options({ file, draft, onChange, onRemove, onSend }: OptionsProps) {
-  const { once, ageSeconds, protect, password } = draft;
+function Options({ file, draft, lifetimes, onChange, onRemove, onSend }: OptionsProps) {
+  const { once, protect, password } = draft;
+  // Signing out can remove the lifetime that was chosen.
+  const ageSeconds = lifetimes.some(({ seconds }) => seconds === draft.ageSeconds)
+    ? draft.ageSeconds
+    : DEFAULTS.ageSeconds;
   const id = useId();
   const [tooShort, setTooShort] = useState(false);
   const passwordInput = useRef<HTMLInputElement>(null);
@@ -120,21 +158,12 @@ function Options({ file, draft, onChange, onRemove, onSend }: OptionsProps) {
 
   return (
     <form onSubmit={submit} noValidate className="space-y-6">
-      <div className="flex items-center gap-3 rounded-lg bg-secondary px-4 py-3">
-        <FileIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-        <p className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{file.name}</span>
-          <span className="block text-sm text-muted-foreground">{formatSize(file.size)}</span>
-        </p>
-        <Button variant="ghost" size="icon" onClick={onRemove} aria-label={`Remove ${file.name}`}>
-          <X />
-        </Button>
-      </div>
+      <ChosenFile file={file} onRemove={onRemove} />
 
       <fieldset>
         <legend className="text-base font-medium">Delete it after</legend>
         <div className="mt-2 grid grid-cols-3 gap-2">
-          {LIFETIMES.map(({ seconds, label }) => (
+          {lifetimes.map(({ seconds, label }) => (
             <label
               key={seconds}
               className="flex cursor-pointer items-center justify-center rounded-md border border-input/60 py-2.5 text-base has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
@@ -175,37 +204,20 @@ function Options({ file, draft, onChange, onRemove, onSend }: OptionsProps) {
           }}
         />
         {protect && (
-          <div>
-            <Label htmlFor={`${id}-password`}>Password</Label>
-            <Input
-              ref={passwordInput}
-              id={`${id}-password`}
-              type="text"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={password}
-              aria-invalid={tooShort}
-              aria-describedby={`${id}-password-help`}
-              onChange={(event) => {
-                onChange({ password: event.target.value });
-                setTooShort(false);
-              }}
-              className="mt-2"
-            />
-            <p
-              id={`${id}-password-help`}
-              className={
-                tooShort
-                  ? 'mt-1.5 text-sm text-destructive'
-                  : 'mt-1.5 text-sm text-muted-foreground'
-              }
-            >
-              {tooShort
-                ? `Use at least ${MIN_PASSWORD} characters.`
-                : 'Three or four random words work well. We never see it and cannot recover it.'}
-            </p>
-          </div>
+          <TextField
+            ref={passwordInput}
+            label="Password"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={password}
+            error={tooShort ? `Use at least ${MIN_PASSWORD} characters.` : null}
+            help="Three or four random words work well. We never see it and cannot recover it."
+            onValue={(value) => {
+              onChange({ password: value });
+              setTooShort(false);
+            }}
+          />
         )}
       </div>
 
@@ -242,37 +254,6 @@ function Setting({ id, title, detail, checked, onChange }: SettingProps) {
         aria-describedby={`${id}-detail`}
         className="mt-0.5"
       />
-    </div>
-  );
-}
-
-interface WorkingProps {
-  step: 'sealing' | 'uploading';
-  progress: number;
-  onCancel: () => void;
-}
-
-function Working({ step, progress, onCancel }: WorkingProps) {
-  const title = step === 'sealing' ? 'Sealing your file' : 'Uploading the sealed file';
-  const percent = Math.round(progress * 100);
-  return (
-    <div className="flex min-h-64 flex-col justify-center">
-      <FocusHeading key={title}>{title}</FocusHeading>
-      <p className="mt-1 text-muted-foreground">
-        {step === 'sealing'
-          ? 'This happens on your device. Nothing has been sent yet.'
-          : 'Only the encrypted version leaves your device. Keep this page open.'}
-      </p>
-      <progress className="sr-only" aria-label={title} value={percent} max={100} />
-      <div aria-hidden className="mt-6 h-2 overflow-hidden rounded-full bg-secondary">
-        <div
-          className="h-full rounded-full bg-primary transition-[width] duration-300"
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-      <Button variant="outline" className="mt-6 self-start" onClick={onCancel}>
-        Cancel
-      </Button>
     </div>
   );
 }
@@ -338,14 +319,13 @@ function Sent({ sent, onAgain }: { sent: SentFile; onAgain: () => void }) {
         <li>They will see this same seal. If theirs looks different, it is not your file.</li>
       </ul>
 
-      {removal === 'failed' && (
-        <Alert variant="destructive">
-          <TriangleAlert aria-hidden />
-          <AlertDescription>
-            The link is still active. Check your connection and try again.
-          </AlertDescription>
-        </Alert>
-      )}
+      <FormError
+        message={
+          removal === 'failed'
+            ? 'The link is still active. Check your connection and try again.'
+            : null
+        }
+      />
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" onClick={onAgain}>
           Send another file

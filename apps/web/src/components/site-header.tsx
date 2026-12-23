@@ -3,10 +3,12 @@ import { Link } from 'react-router';
 import { Seal } from '@/components/seal';
 import { Button } from '@/components/ui/button';
 import { BRAND_SEED } from '@/lib/seal';
+import { useAccount } from '@/features/account/account-context';
 import { useTheme } from '@/lib/theme';
 
 export function SiteHeader() {
   const { theme, toggle } = useTheme();
+  const { status } = useAccount();
   const next = theme === 'dark' ? 'light' : 'dark';
   return (
     <header className="on-field bg-field text-field-foreground">
@@ -24,10 +26,26 @@ export function SiteHeader() {
         <nav aria-label="Main" className="flex items-center gap-1 sm:gap-2">
           <a
             href="/#how-it-works"
-            className="hidden rounded-md px-3 py-2 text-base text-field-muted hover:text-field-foreground sm:block"
+            className="hidden rounded-md px-3 py-2 text-base text-field-muted hover:text-field-foreground md:block"
           >
             How it works
           </a>
+          <Link
+            to="/lock"
+            className="hidden rounded-md px-3 py-2 text-base text-field-muted hover:text-field-foreground md:block"
+          >
+            Lock a file
+          </Link>
+          {status === 'in' && (
+            <Link to="/account" className="rounded-md px-3 py-2 text-base font-medium">
+              My files
+            </Link>
+          )}
+          {status === 'out' && (
+            <Link to="/sign-in" className="rounded-md px-3 py-2 text-base font-medium">
+              Sign in
+            </Link>
+          )}
           <Button
             variant="ghost"
             size="icon"

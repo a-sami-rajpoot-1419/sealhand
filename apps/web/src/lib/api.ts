@@ -1,12 +1,19 @@
 import {
+  accountResponse,
   AppError,
+  type CreateAccountRequest,
   createShareResponse,
   type CreateShareRequest,
   errorBody,
+  listSharesResponse,
+  type NewPassword,
   openShareResponse,
   type OpenShareResponse,
   peekShareResponse,
   type PeekShareResponse,
+  signInSettingsResponse,
+  vaultResponse,
+  verifyCodeResponse,
 } from '@sealhand/shared';
 import type { z } from 'zod';
 
@@ -114,7 +121,10 @@ export const api = {
       retry: true,
     }),
 
-  openShare: (id: string, linkToken: string, accessToken: string): Promise<OpenShareResponse> =>
+  openShare: (
+    id: string,
+    { linkToken, accessToken }: { linkToken: string; accessToken: string },
+  ): Promise<OpenShareResponse> =>
     read(openShareResponse, `/shares/${id}/open`, {
       method: 'POST',
       json: { linkToken, accessToken },
@@ -137,5 +147,57 @@ export const api = {
 
   async revokeShare(id: string, token: string) {
     await send(`/shares/${id}`, { method: 'DELETE', token, retry: true });
+  },
+
+  async sendCode(email: string) {
+    await send('/account/code', { method: 'POST', json: { email } });
+  },
+  verifyCode: (email: string, code: string) =>
+    read(verifyCodeResponse, '/account/code/verify', { method: 'POST', json: { email, code } }),
+
+  async createAccount(json: CreateAccountRequest) {
+    await send('/account', { method: 'POST', json });
+  },
+  signInSettings: (email: string) =>
+    read(signInSettingsResponse, '/account/sign-in/settings', {
+      method: 'POST',
+      json: { email },
+      retry: true,
+    }),
+  signIn: (email: string, authSecret: string) =>
+    read(vaultResponse, '/account/sign-in', { method: 'POST', json: { email, authSecret } }),
+  async signOut() {
+    await send('/account/sign-out', { method: 'POST', retry: true });
+  },
+
+  recover: (recoveryToken: string) =>
+    read(vaultResponse, '/account/recover', { method: 'POST', json: { recoveryToken } }),
+  async resetPassword(recoveryToken: string, password: NewPassword) {
+    const json = { recoveryToken, password };
+    await send('/account/reset-password', { method: 'POST', json });
+  },
+
+  getAccount: (signal?: AbortSignal) => read(accountResponse, '/account', { signal, retry: true }),
+  async changePassword(currentAuthSecret: string, password: NewPassword) {
+    const json = { currentAuthSecret, password };
+    await send('/account/password', { method: 'POST', json });
+  },
+  async changeRecoveryKey(json: {
+    currentAuthSecret: string;
+    sealedByRecovery: string;
+    recoveryToken: string;
+  }) {
+    await send('/account/recovery-key', { method: 'POST', json });
+  },
+  async deleteAccount(currentAuthSecret: string) {
+    await send('/account/delete', { method: 'POST', json: { currentAuthSecret } });
+  },
+
+  listShares(before: string | null, signal?: AbortSignal) {
+    const query = before ? `?${new URLSearchParams({ before }).toString()}` : '';
+    return read(listSharesResponse, `/account/shares${query}`, { signal, retry: true });
+  },
+  async stopShare(id: string) {
+    await send(`/account/shares/${id}`, { method: 'DELETE', retry: true });
   },
 };

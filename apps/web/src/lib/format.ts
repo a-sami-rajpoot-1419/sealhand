@@ -22,3 +22,12 @@ export function formatDeadline(iso: string, now = Date.now()): string {
   const hours = Math.round(minutes / 60);
   return hours < 48 ? count(hours, 'hour') : count(Math.round(hours / 24), 'day');
 }
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
