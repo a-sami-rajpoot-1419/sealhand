@@ -199,9 +199,12 @@ test('a receipt reaches the sender, and a changed copy is caught', async ({ page
   await other.getByRole('button', { name: 'Open and save the file' }).click();
   await expect(other.getByText(/The sender now has a signed receipt/)).toBeVisible();
 
+  // Publishes the log now, so that the answers do not depend on when that last happened. A saved
+  // receipt holds what was published by then.
+  expect((await page.request.get('/cdn-cgi/local/scheduled')).ok()).toBe(true);
   await page.getByRole('link', { name: 'My files' }).click();
   await page.getByRole('button', { name: 'Receipts for plan.txt' }).click();
-  await expect(page.getByText(/The signature checks out/)).toBeVisible();
+  await expect(page.getByText('The signature and the log entry check out.')).toBeVisible();
   const saving = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save receipt' }).click();
   const proof = (await contentOf(await saving)).toString();
@@ -211,7 +214,7 @@ test('a receipt reaches the sender, and a changed copy is caught', async ({ page
     await chooseFile(other, textFile('plan.txt.receipt.json', text));
   };
   await check(proof);
-  await expect(other.getByRole('heading', { name: /The signature is right/ })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'This receipt is genuine' })).toBeVisible();
   const { digest } = JSON.parse(proof) as { digest: string };
   await check(proof.replace(digest, toBase64Url(randomBytes(32))));
   await expect(other.getByRole('heading', { name: /changed or forged/ })).toBeVisible();

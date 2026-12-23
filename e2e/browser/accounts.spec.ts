@@ -107,6 +107,8 @@ test('a session that ended elsewhere is explained when sending', async ({ page, 
 });
 
 test('settings change the keys, export the data and delete the account', async ({ page }) => {
+  // Prepares a password seven times, which is slow on purpose.
+  test.slow();
   const { email } = await signUp(page);
   await sendFile(page, textFile('Lease.txt', 'signed'));
   // sendFile loads the page afresh, so the account is locked again.
