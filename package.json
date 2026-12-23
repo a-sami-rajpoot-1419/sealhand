@@ -18,10 +18,12 @@
     "test": "pnpm -r --parallel test",
     "site:hashes": "node scripts/site-hashes.ts",
     "site:check": "node scripts/site-hashes.ts",
+    "release:check": "node scripts/release-check.ts",
     "moderate": "pnpm --silent --filter @sealhand/db moderate",
     "test:interop": "pnpm --filter @sealhand/crypto test:interop",
     "test:db": "scripts/with-database.sh pnpm -r --parallel test:db",
     "test:stack": "pnpm --filter @sealhand/e2e test:stack",
+    "test:audit": "pnpm --filter @sealhand/e2e test:audit",
     "test:load": "pnpm --filter @sealhand/e2e test:load",
     "test:e2e": "pnpm --filter @sealhand/web build && pnpm --filter @sealhand/e2e test:browser"
   },
