@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { Hero } from '@/components/hero';
 import { SendPanel } from '@/features/send/send-panel';
 
@@ -20,9 +21,37 @@ const VISIBLE = [
   ['The file and what is inside', false],
   ['Its name and type', false],
   ['The key or password', false],
+  ['Your email and which files are yours, if you make an account', true],
   ['How big it is, and when it is sent and opened', true],
   ['Network addresses, while handling a request', true],
 ] as const;
+
+const MORE = [
+  {
+    title: 'Send bank details that cannot be swapped',
+    text: 'You sign them on your device. The person paying calls you, and you read out six words. If the words match, nobody changed the account number on the way.',
+    to: '/account/payment',
+    action: 'Send payment details',
+  },
+  {
+    title: 'Let anyone send to you',
+    text: 'Your inbox link works for people without an account. What they send is locked with your key, and only you can open it.',
+    to: '/account/inbox',
+    action: 'Make your inbox link',
+  },
+  {
+    title: 'Know that it was opened',
+    text: 'Files sent from an account come back with a signed receipt. We keep it in a public log that we cannot quietly change.',
+    to: '/receipts',
+    action: 'See how receipts work',
+  },
+  {
+    title: 'Leave whenever you like',
+    text: 'Keep a locked copy and its key, and a free tool opens it on your own computer. You do not need us to stay around.',
+    to: '/without-sealhand',
+    action: 'Open files without us',
+  },
+];
 
 export function HomePage() {
   return (
@@ -48,6 +77,26 @@ export function HomePage() {
             ))}
           </ol>
         </div>
+      </section>
+
+      <section className="mx-auto w-full max-w-6xl px-5 pb-16 sm:px-8 lg:pb-24">
+        <h2 className="text-3xl font-semibold sm:text-4xl">More than a file link</h2>
+        <ul className="mt-8 divide-y border-y">
+          {MORE.map(({ title, text, to, action }) => (
+            <li key={to} className="grid gap-x-12 gap-y-3 py-8 md:grid-cols-[5fr_7fr]">
+              <h3 className="text-2xl font-semibold leading-snug">{title}</h3>
+              <div>
+                <p className="max-w-prose text-muted-foreground">{text}</p>
+                <Link
+                  to={to}
+                  className="mt-3 inline-block font-medium underline underline-offset-4"
+                >
+                  {action}
+                </Link>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="bg-deep text-deep-foreground">

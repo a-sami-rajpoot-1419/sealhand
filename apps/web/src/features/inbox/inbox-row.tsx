@@ -1,0 +1,150 @@
+import { useEffect, useRef, useState } from 'react';
+import { FormError } from '@/components/form-error';
+import { KeepLocked } from '@/components/keep-locked';
+import { Seal } from '@/components/seal';
+import { Button } from '@/components/ui/button';
+import { useTask } from '@/hooks/use-task';
+import { api } from '@/lib/api';
+import { runCrypto } from '@/lib/crypto-client';
+import { saveBlob } from '@/lib/download';
+import { safeFileName } from '@/lib/file-name';
+import { formatDate, formatDeadline, formatSize } from '@/lib/format';
+import { downloadSealed } from '@/lib/transfer';
+import type { OpenedInboxItem } from '@/workers/operations';
+import { type InboxItem, seedOf } from './use-inbox';
+
+interface InboxRowProps {
+  item: InboxItem;
+  onRemove: () => Promise<void>;
+}
+
+export function InboxRow({ item, onRemove }: InboxRowProps) {
+  const { id, size, opened, createdAt, expiresAt } = item;
+  const name = opened ? safeFileName(opened.metadata.name) : 'Unreadable item';
+  const [progress, setProgress] = useState<number | null>(null);
+  const [locked, setLocked] = useState<Blob | null>(null);
+  const [asking, setAsking] = useState(false);
+  const { busy, error, run } = useTask();
+  const leaving = useRef(new AbortController());
+
+  useEffect(() => {
+    const controller = new AbortController();
+    leaving.current = controller;
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+  const save = ({ identity, metadata }: OpenedInboxItem): void => {
+    void run(async () => {
+      const { signal } = leaving.current;
+      setProgress(0);
+      try {
+        const { grantToken } = await api.openInboxItem(id);
+        const body = await downloadSealed(id, size, grantToken, signal, setProgress);
+        const plain = await runCrypto('decrypt', { body, identity, metadata }, { signal });
+        saveBlob(plain, name);
+        setLocked(body);
+      } finally {
+        setProgress(null);
+      }
+    });
+  };
+
+  return (
+    <li className="space-y-4 py-6">
+      <div className="flex items-start gap-4">
+        {opened && <Seal seed={seedOf(opened)} className="size-14 shrink-0" />}
+        <div className="min-w-0">
+          <h3 className="break-words text-lg font-medium">{name}</h3>
+          <p className="text-sm text-muted-foreground">
+            {formatSize(opened?.metadata.size ?? size)}, arrived {formatDate(createdAt)}, deleted in{' '}
+            {formatDeadline(expiresAt)}
+          </p>
+          {opened ? (
+            <Note {...opened.note} />
+          ) : (
+            <p className="mt-2">It was damaged, or not sealed for you. You can delete it safely.</p>
+          )}
+        </div>
+      </div>
+      <FormError message={error} />
+      <div className="flex flex-wrap gap-2">
+        {opened && (
+          <Button
+            size="sm"
+            disabled={busy}
+            aria-label={`Open and save ${name}`}
+            onClick={() => {
+              save(opened);
+            }}
+          >
+            {progress === null ? 'Open and save' : `Opening, ${Math.round(progress * 100)}%`}
+          </Button>
+        )}
+        {asking ? (
+          <div role="group" aria-label={`Delete ${name} for good?`} className="flex gap-2">
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={busy}
+              onClick={() => void run(onRemove)}
+            >
+              Delete for good
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setAsking(false);
+              }}
+            >
+              Keep
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Delete ${name}`}
+            onClick={() => {
+              setAsking(true);
+            }}
+          >
+            Delete
+          </Button>
+        )}
+      </div>
+      {locked && opened && (
+        <>
+          <p role="status" className="text-sm font-medium text-success">
+            Saved. We checked that it is exactly what they sealed.
+          </p>
+          <KeepLocked name={name} copy={{ body: locked, identity: opened.identity }} />
+        </>
+      )}
+    </li>
+  );
+}
+
+function Note({ from, message }: OpenedInboxItem['note']) {
+  return (
+    <div className="mt-2 space-y-1">
+      <p className="break-words">
+        {from ? (
+          <>
+            Says it is from <strong>{from}</strong>.
+          </>
+        ) : (
+          'No name given.'
+        )}{' '}
+        <span className="text-muted-foreground">We cannot check who sent it.</span>
+      </p>
+      {message && (
+        <blockquote className="whitespace-pre-wrap break-words border-l-4 border-highlight pl-4">
+          {message}
+        </blockquote>
+      )}
+    </div>
+  );
+}

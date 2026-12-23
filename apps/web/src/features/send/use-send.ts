@@ -1,10 +1,14 @@
-import { formatLink, randomBytes, sealNote, toBase64Url, utf8 } from '@sealhand/crypto';
-import { AppError, LIMITS, partCount } from '@sealhand/shared';
+import { formatLink, type PaymentDetails, randomBytes, toBase64Url } from '@sealhand/crypto';
+import { AppError } from '@sealhand/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAccount } from '@/features/account/account-context';
+import { sealLabel } from '@/features/account/label';
 import { api } from '@/lib/api';
 import { runCrypto } from '@/lib/crypto-client';
 import { explain } from '@/lib/explain';
+import { safeFileName } from '@/lib/file-name';
+import { abandonUpload, uploadSealed } from '@/lib/transfer';
+import type { SealedShare } from '@/workers/operations';
 
 export interface SendOptions {
   password: string | null;
@@ -12,21 +16,28 @@ export interface SendOptions {
   ageSeconds: number;
 }
 
-export interface SentFile {
+/** Payment details are signed, so they need an open account. */
+export type Content = { file: File } | { payment: PaymentDetails };
+
+export interface SentItem {
   id: string;
   link: string;
   name: string;
-  size: number;
+  /** Null for payment details, where it would mean nothing. */
+  size: number | null;
   expiresAt: string;
   digest: Uint8Array;
   options: SendOptions;
   manageToken: string;
+  /** Payment details only: what the sender reads out on the phone. */
+  words: string[] | null;
+  receipts: boolean;
 }
 
 export type SendState =
   | { step: 'choosing' }
   | { step: 'sealing' | 'uploading'; progress: number }
-  | { step: 'sent'; sent: SentFile }
+  | { step: 'sent'; sent: SentItem }
   | { step: 'failed'; message: string };
 
 /** A failure the person has to know about, already in plain words. */
@@ -47,41 +58,54 @@ export function useSend() {
   }, []);
 
   const send = useCallback(
-    async (file: File, options: SendOptions) => {
+    async (content: Content, options: SendOptions) => {
       const controller = new AbortController();
       running.current = controller;
       const { signal } = controller;
+      const { password } = options;
+
+      const seal = async (): Promise<SealedShare & { words?: string[] }> => {
+        if ('file' in content) {
+          const { file } = content;
+          const onProgress = (bytes: number): void => {
+            setState({ step: 'sealing', progress: file.size ? bytes / file.size : 1 });
+          };
+          return runCrypto('seal', { file, password }, { signal, onProgress });
+        }
+        if (!account) throw new SendStopped('Unlock your account to sign payment details.');
+        const signingSeed = account.vault.signing.seed;
+        const input = { details: content.payment, signingSeed, password };
+        return runCrypto('sealPayment', input, { signal });
+      };
+
       let abandon: (() => void) | undefined;
       const manageToken = toBase64Url(randomBytes(32));
       try {
         setState({ step: 'sealing', progress: 0 });
-        const sealed = await runCrypto(
-          'seal',
-          { file, password: options.password },
-          {
-            signal,
-            onProgress: (bytes) => {
-              setState({ step: 'sealing', progress: file.size ? bytes / file.size : 1 });
-            },
-          },
-        );
-        const { size } = sealed.body;
+        const sealed = await seal();
+        const name =
+          'file' in content ? content.file.name : `Payment details for ${content.payment.payee}`;
         setState({ step: 'uploading', progress: 0 });
-        const sealedLabel =
-          account &&
-          toBase64Url(
-            await sealNote(account.accountRef, account.vault, sealed.id, utf8(file.name)),
-          );
+        // Without an unlocked account there is nowhere safe to keep the receipt key.
+        const history = account && {
+          receiptKey: sealed.receiptKey,
+          sealedLabel: await sealLabel(account, sealed.id, {
+            name: safeFileName(name),
+            digest: toBase64Url(sealed.digest),
+            receiptKey: sealed.receiptKey,
+            ...(sealed.words && { words: sealed.words }),
+          }),
+        };
         const request = {
           id: sealed.id,
           manageToken,
           ...sealed.tokens,
           ...(sealed.passwordSalt !== null && { passwordSalt: sealed.passwordSalt }),
           sealedIdentity: sealed.sealedIdentity,
-          size,
+          size: sealed.body.size,
           ...(options.once && { maxOpens: 1 }),
           ageSeconds: options.ageSeconds,
-          ...(sealedLabel && { sealedLabel }),
+          ...history,
         };
         const create = () => api.createShare(request, signal);
         const { expiresAt } = await create().catch(async (error: unknown) => {
@@ -97,31 +121,24 @@ export function useSend() {
           return create();
         });
         abandon = () => {
-          // Frees the space now. If this fails too, the server clears unfinished uploads later.
-          api.revokeShare(sealed.id, manageToken).catch((error: unknown) => {
-            // eslint-disable-next-line no-console -- harmless to the sender, useful when debugging
-            console.warn('Could not remove the unfinished upload', error);
-          });
+          abandonUpload(sealed.id, manageToken);
         };
-        const parts = partCount(size);
-        for (let part = 0; part < parts; part++) {
-          const start = part * LIMITS.partBytes;
-          const body = sealed.body.slice(start, start + LIMITS.partBytes);
-          await api.uploadPart(sealed.id, part, body, manageToken, signal);
-          setState({ step: 'uploading', progress: (part + 1) / parts });
-        }
-        await api.completeShare(sealed.id, sealed.sealedMetadata, manageToken, signal);
+        await uploadSealed(sealed, manageToken, signal, (progress) => {
+          setState({ step: 'uploading', progress });
+        });
         setState({
           step: 'sent',
           sent: {
             id: sealed.id,
             link: formatLink(window.location.origin, sealed.id, sealed.secret),
-            name: file.name,
-            size: file.size,
+            name,
+            size: 'file' in content ? content.file.size : null,
             expiresAt,
             digest: sealed.digest,
             options,
             manageToken,
+            words: sealed.words ?? null,
+            receipts: history !== null,
           },
         });
       } catch (error) {

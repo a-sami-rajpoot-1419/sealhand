@@ -8,7 +8,9 @@ import { PasswordField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
 import { formatDeadline, formatSize } from '@/lib/format';
 import { waitText } from '@/lib/explain';
-import { type OpenedFile, useReceive } from './use-receive';
+import { KeepLocked } from '@/components/keep-locked';
+import { PaymentView } from '@/features/payment/payment-view';
+import { type OpenedFile, type ReceiptState, useReceive } from './use-receive';
 
 interface ReceivePanelProps {
   shareId: string;
@@ -16,7 +18,10 @@ interface ReceivePanelProps {
 }
 
 export function ReceivePanel({ shareId, secretText }: ReceivePanelProps) {
-  const { state, open, fetchFile, checkAgain, saveAgain } = useReceive(shareId, secretText);
+  const { state, receipt, open, fetchFile, checkAgain, saveAgain } = useReceive(
+    shareId,
+    secretText,
+  );
 
   switch (state.step) {
     case 'checking':
@@ -97,6 +102,20 @@ export function ReceivePanel({ shareId, secretText }: ReceivePanelProps) {
           </Button>
         </FileResult>
       );
+    case 'forged':
+      return (
+        <Message title="Do not use these payment details">
+          The signature is wrong. They were changed after signing, or copied from another link. Do
+          not pay. Contact the person on a number you already have.
+        </Message>
+      );
+    case 'payment':
+      return (
+        <>
+          <PaymentView payment={state.payment} />
+          <ReceiptNote state={receipt} />
+        </>
+      );
     case 'saved':
       return (
         <FileResult file={state.file} title="Opened and saved">
@@ -110,9 +129,26 @@ export function ReceivePanel({ shareId, secretText }: ReceivePanelProps) {
           <Button variant="secondary" onClick={saveAgain}>
             Save it again
           </Button>
+          <ReceiptNote state={receipt} />
+          <KeepLocked name={state.file.name} copy={state.copy} />
         </FileResult>
       );
   }
+}
+
+const RECEIPT_TEXT = {
+  sending: 'Sending the receipt.',
+  sent: 'The sender now has a signed receipt with the time you opened it.',
+  failed: 'The receipt could not be delivered. The sender can still see that the link was used.',
+} as const;
+
+function ReceiptNote({ state }: { state: ReceiptState }) {
+  if (state === 'none') return null;
+  return (
+    <p role="status" className="mt-6 text-sm text-muted-foreground">
+      {RECEIPT_TEXT[state]}
+    </p>
+  );
 }
 
 interface MessageProps {
@@ -227,6 +263,12 @@ function Ready({ share, busy, error, onOpen }: ReadyProps) {
       <Button type="submit" size="lg" className="w-full" aria-disabled={busy}>
         {busy ? 'Opening' : 'Open and save the file'}
       </Button>
+      {share.receipt && (
+        <p className="text-sm text-muted-foreground">
+          The sender gets a signed receipt with the time you open it. It does not include your name
+          or address.
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
         Only open files you were expecting. We cannot see inside them, so we cannot check them for
         viruses.

@@ -41,9 +41,15 @@ function Layout() {
       <footer className="border-t border-deep-border bg-deep text-deep-muted">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-8 text-sm sm:px-8">
           <p>Sealhand is in development and has not been audited by an outside party yet.</p>
-          <nav aria-label="Footer" className="flex gap-6">
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-3">
             <Link to="/lock" className="underline-offset-4 hover:underline">
               Lock without sending
+            </Link>
+            <Link to="/receipts" className="underline-offset-4 hover:underline">
+              Check a receipt
+            </Link>
+            <Link to="/without-sealhand" className="underline-offset-4 hover:underline">
+              Open files without us
             </Link>
             <a href="/#how-it-works" className="underline-offset-4 hover:underline">
               How it works
@@ -61,6 +67,20 @@ const pages: RouteObject[] = [
   {
     path: 's/:shareId',
     lazy: async () => ({ Component: (await import('@/pages/receive')).ReceivePage }),
+  },
+  {
+    path: 'to/:inboxId',
+    lazy: async () => ({ Component: (await import('@/pages/inbox-send')).InboxSendPage }),
+  },
+  {
+    path: 'receipts',
+    lazy: async () => ({ Component: (await import('@/pages/receipts')).ReceiptsPage }),
+  },
+  {
+    path: 'without-sealhand',
+    lazy: async () => ({
+      Component: (await import('@/pages/without-sealhand')).WithoutSealhandPage,
+    }),
   },
   { path: 'lock', lazy: async () => ({ Component: (await import('@/pages/local')).LocalPage }) },
   {
@@ -82,6 +102,14 @@ const pages: RouteObject[] = [
       {
         index: true,
         lazy: async () => ({ Component: (await import('@/pages/account')).AccountPage }),
+      },
+      {
+        path: 'inbox',
+        lazy: async () => ({ Component: (await import('@/pages/inbox')).InboxPage }),
+      },
+      {
+        path: 'payment',
+        lazy: async () => ({ Component: (await import('@/pages/payment')).PaymentPage }),
       },
       {
         path: 'settings',

@@ -171,7 +171,7 @@ function ExportData({ email, account }: OpenProps) {
   return (
     <Section
       title="Your data"
-      text="Save a file with your email and the details of everything you have sent."
+      text="Save a file with your email and the details of everything you have sent, your inbox link and the payees you confirmed."
     >
       <FormError message={error} />
       <Button

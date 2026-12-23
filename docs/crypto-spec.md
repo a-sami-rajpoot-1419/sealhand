@@ -88,6 +88,59 @@ Signed bytes are `len(p) || p || len(payload) || payload`, where `p` is `"sealha
   `"sealhand/v1/words"`, as six words from the BIP-39 English list. `k` is the signer's public key and
   `d` the signed details.
 
+## Inbox
+
+`https://<site>/to/<inbox id>#<fingerprint>`
+
+`fingerprint = SHA-256(len(l) || l || len(k) || k)`, where `l` is `"sealhand/v1/inbox"` and `k` is the
+owner's public age key as text. The sender's browser gets `k` from the server and refuses to continue
+unless it matches the link. A server that swaps the key is caught, as long as the link itself arrived
+unchanged.
+
+Each file gets its own age key pair. That key, the file's id and the sender's name and message are
+encrypted to the owner as a standard age file. The owner's browser checks that the id inside is the one
+it asked for, so items cannot be exchanged. **The sender's name is only a claim.** Nobody checks it.
+
+## Receipt log
+
+A receipt is JSON naming the share, the SHA-256 of the encrypted file, the SHA-256 of the one-time token
+for that opening, and the opener's clock. The server checks its signature, that it names this
+file and this opening, and records it once for each opening.
+
+```
+entry = SHA-256(len(receipt) || receipt || len(signature) || signature || len(time) || time)
+head  = SHA-256(previous head || entry)          the first previous head is 32 zero bytes
+```
+
+`time` is when the server recorded it, in milliseconds as 8 big-endian bytes. A **checkpoint** publishes
+the head after a given entry. Entries and checkpoints are public and hold only hashes. A receipt file has
+the receipt, the head before it and the entries up to its checkpoint, so anyone can recompute the path.
+
+- The sender's browser keeps the file hash and the receipt key in its sealed notes, and checks every
+  receipt against those. The server cannot swap them.
+- The database role that adds entries has no right to change or delete them. Whoever runs the database
+  could still rewrite it. That shows only to people who kept an earlier checkpoint.
+- A missing receipt does not mean a file was not opened.
+
+## Payment details
+
+The details are JSON with the share id, the payee, the account and the time, signed with the sender's
+account key and sent like any other file. The server cannot tell them from a file. The recipient's
+browser refuses details that name another share, so a copy under a new link does not pass.
+
+The details stay hidden until the recipient confirms the six words, or until they match an entry they
+confirmed before. Confirmed entries hold the payee, account and signing key, sealed with the vault key.
+The same payee with another account, or with another key, raises a warning.
+
+Account numbers are checked for form only: IBAN and US routing check digits, the length of UK numbers,
+and the checksums in Bitcoin and Ethereum addresses. **Nothing here proves who owns an account.** The
+words help only if the recipient calls a number they already trust.
+
+## Opening files without Sealhand
+
+The recipient can save the encrypted file and its age key. `age -d -i <key file> -o <name> <file>.age`
+opens it with age 1.3 or later.
+
 ## What this does not protect against
 
 - **Altered site code.** Whoever controls the server could send code that leaks keys.
@@ -100,4 +153,6 @@ Signed bytes are `len(p) || p || len(payload) || payload`, where `p` is `"sealha
 
 - `pnpm test` covers published HKDF and Argon2id vectors, frozen values recomputed with a second
   implementation, chunk-edge sizes, and altered, cut, reordered and swapped files.
+- `pnpm test:e2e` covers forged, copied and changed payment details, a swapped inbox key, altered receipts
+  and a rewritten log, in the real interface.
 - `pnpm test:interop` opens our files with the official age tool, and its files with our code.

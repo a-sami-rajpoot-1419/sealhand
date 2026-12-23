@@ -6,6 +6,19 @@ Encryption happens in the browser. The server stores ciphertext and never receiv
 
 **Status: in development.** Nothing here is deployed or externally audited yet.
 
+## What it does
+
+- **Files.** Encrypted in the browser with post-quantum hybrid keys. Links can expire, work once or need a
+  password. No account needed.
+- **Payment details.** Signed on the sender's device and confirmed by phone with six words. Warns when a
+  known payee's account or key changes. It moves no money and does not verify who owns an account.
+- **Inbox.** A personal link where anyone can send files that only its owner can open.
+- **Receipts.** A signed note that a file was opened, in a public log that shows later changes. It does not
+  show who opened it.
+- **No lock-in.** Any file can be saved with its key and opened with the standard age tool.
+
+How each part works, and what it does not protect against: [docs/crypto-spec.md](docs/crypto-spec.md).
+
 ## Layout
 
 | Path              | What it holds                                      |
@@ -38,4 +51,5 @@ pnpm test:e2e     # real browsers against the built site. First: pnpm --filter @
 ```
 
 `pnpm test:interop` checks our files against the official [age](https://github.com/FiloSottile/age) tool.
-It needs `AGE_BIN` set to an age 1.3+ binary.
+It needs `AGE_BIN` set to an age 1.3+ binary. With `AGE_BIN` set, `pnpm test:e2e` also opens a copy saved
+from the site.

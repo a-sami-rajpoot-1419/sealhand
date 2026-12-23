@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/button';
 import { useAccount } from '@/features/account/account-context';
 import { UnlockForm } from '@/features/account/unlock-form';
 import { type Share, useShares } from '@/features/account/use-shares';
+import type { Label } from '@/features/account/label';
+import { ReceiptList } from '@/features/receipts/receipt-list';
+import { ConfirmationWords } from '@/components/confirmation-words';
 import { cn } from '@/lib/cn';
 import { formatDate, formatDeadline, formatSize } from '@/lib/format';
 
@@ -32,16 +35,21 @@ function openings({ opens, maxOpens }: Share): string {
 
 export function AccountPage() {
   const { account } = useAccount();
-  const { shares, names, hasMore, error, loadMore, stop, reload } = useShares();
+  const { shares, labels, hasMore, error, loadMore, stop, reload } = useShares();
 
   return (
     <>
       <PageMeta title="Sent files" indexed={false} />
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-4xl font-semibold">Sent files</h1>
-        <Button asChild>
-          <Link to="/">Send a file</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link to="/">Send a file</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/account/payment">Send payment details</Link>
+          </Button>
+        </div>
       </div>
 
       <div className="mt-8 space-y-8">
@@ -76,7 +84,8 @@ export function AccountPage() {
               <ShareRow
                 key={share.id}
                 share={share}
-                name={account ? (names.get(share.id) ?? 'Unnamed file') : 'Name locked'}
+                label={labels.get(share.id) ?? null}
+                locked={!account}
                 onStop={() => stop(share.id)}
               />
             ))}
@@ -94,66 +103,120 @@ export function AccountPage() {
 
 interface ShareRowProps {
   share: Share;
-  name: string;
+  label: Label | null;
+  locked: boolean;
   onStop: () => Promise<void>;
 }
 
-function ShareRow({ share, name, onStop }: ShareRowProps) {
+function ShareRow({ share, label: note, locked, onStop }: ShareRowProps) {
+  const name = locked ? 'Name locked' : (note?.name ?? 'Unnamed file');
+  const [shown, setShown] = useState<'words' | 'receipts' | null>(null);
   const [step, setStep] = useState<'idle' | 'asking' | 'stopping'>('idle');
   const { label, live } = describe(share);
+  const toggle = (panel: 'words' | 'receipts') => () => {
+    setShown((now) => (now === panel ? null : panel));
+  };
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-5 md:grid md:grid-cols-[minmax(0,1fr)_11rem_13rem] md:justify-items-start">
-      <div className="min-w-0 basis-full">
-        <h2 className="break-words text-lg font-medium">{name}</h2>
-        <p className="text-sm text-muted-foreground">
-          {formatSize(share.size)}, sent {formatDate(share.createdAt)}
-          {share.hasPassword && ', with a password'}
-        </p>
-      </div>
-      <div className="text-sm">
-        <p className={cn('font-medium', live ? 'text-success' : 'text-muted-foreground')}>
-          {label}
-        </p>
-        <p className="text-muted-foreground">{openings(share)}</p>
-      </div>
-      {live && step === 'idle' && (
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label={`Stop the link for ${name}`}
-          onClick={() => {
-            setStep('asking');
-          }}
-        >
-          Stop link
-        </Button>
-      )}
-      {live && step !== 'idle' && (
-        <div role="group" aria-label="Stop this link for good?" className="flex gap-2">
+    <li className="py-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 md:grid md:grid-cols-[minmax(0,1fr)_11rem_13rem] md:justify-items-start">
+        <div className="min-w-0 basis-full">
+          <h2 className="break-words text-lg font-medium">{name}</h2>
+          <p className="text-sm text-muted-foreground">
+            {formatSize(share.size)}, sent {formatDate(share.createdAt)}
+            {share.hasPassword && ', with a password'}
+          </p>
+        </div>
+        <div className="text-sm">
+          <p className={cn('font-medium', live ? 'text-success' : 'text-muted-foreground')}>
+            {label}
+          </p>
+          <p className="text-muted-foreground">{openings(share)}</p>
+        </div>
+        {live && step === 'idle' && (
           <Button
-            variant="destructive"
+            variant="outline"
             size="sm"
-            disabled={step === 'stopping'}
+            aria-label={`Stop the link for ${name}`}
             onClick={() => {
-              setStep('stopping');
-              void onStop().then(() => {
+              setStep('asking');
+            }}
+          >
+            Stop link
+          </Button>
+        )}
+        {live && step !== 'idle' && (
+          <div role="group" aria-label="Stop this link for good?" className="flex gap-2">
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={step === 'stopping'}
+              onClick={() => {
+                setStep('stopping');
+                void onStop().then(() => {
+                  setStep('idle');
+                });
+              }}
+            >
+              Stop for good
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
                 setStep('idle');
-              });
-            }}
-          >
-            Stop for good
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setStep('idle');
-            }}
-          >
-            Keep
-          </Button>
+              }}
+            >
+              Keep
+            </Button>
+          </div>
+        )}
+      </div>
+      {note && (note.words ?? share.opens > 0) && (
+        <div className="mt-2 flex flex-wrap gap-x-6">
+          {note.words && (
+            <Toggle name={name} open={shown === 'words'} onToggle={toggle('words')}>
+              Six words
+            </Toggle>
+          )}
+          {share.opens > 0 && (
+            <Toggle name={name} open={shown === 'receipts'} onToggle={toggle('receipts')}>
+              Receipts
+            </Toggle>
+          )}
+        </div>
+      )}
+      {note?.words && shown === 'words' && (
+        <div className="mt-3 rounded-lg bg-secondary p-4">
+          <p className="text-sm">Read these out when they call you. Never send them in writing.</p>
+          <ConfirmationWords words={note.words} />
+        </div>
+      )}
+      {note && shown === 'receipts' && (
+        <div className="mt-3">
+          <ReceiptList shareId={share.id} name={name} opens={share.opens} label={note} />
         </div>
       )}
     </li>
+  );
+}
+
+interface ToggleProps {
+  name: string;
+  open: boolean;
+  onToggle: () => void;
+  children: string;
+}
+
+function Toggle({ name, open, onToggle, children }: ToggleProps) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-label={`${children} for ${name}`}
+      onClick={onToggle}
+      className="py-2 text-sm font-medium underline underline-offset-4"
+    >
+      {children}
+    </button>
   );
 }

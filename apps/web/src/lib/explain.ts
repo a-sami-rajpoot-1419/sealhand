@@ -6,7 +6,9 @@ const WORKER_MESSAGES: Record<string, string> = {
   wrong_key: 'That did not unlock it. Check the password and try again.',
   corrupt:
     'This file is damaged or was changed, so we did not keep it. Ask for it to be sent again.',
-  stalled: 'Your browser stopped responding part way. Nothing was lost. Please try again.',
+  // Measured in WebKit: a frozen page often stays frozen after a reload, but a new tab works.
+  stalled:
+    'Your browser stopped responding part way. Try again, and if it stops again, use a new tab.',
   cancelled: 'The download was cancelled in your browser. Try again when you are ready.',
   download_lost:
     'Your browser stopped the download part way, so delete the unfinished file and try again.',

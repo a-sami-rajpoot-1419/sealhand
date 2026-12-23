@@ -1,30 +1,16 @@
-import { fromBase64Url, fromUtf8, openNote } from '@sealhand/crypto';
 import { AppError, type ListSharesResponse } from '@sealhand/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { explain } from '@/lib/explain';
-import { safeFileName } from '@/lib/file-name';
-import type { OpenAccount } from './account-actions';
 import { useAccount } from './account-context';
+import { type Label, openLabel } from './label';
 
 export type Share = ListSharesResponse['shares'][number];
-
-export async function fileNameOf(share: Share, account: OpenAccount): Promise<string | null> {
-  if (share.sealedLabel === null) return null;
-  try {
-    const { accountRef, vault } = account;
-    const note = await openNote(accountRef, vault, share.id, fromBase64Url(share.sealedLabel));
-    return safeFileName(fromUtf8(note));
-  } catch {
-    // One unreadable name must not hide the rest of the list. It shows as having no name.
-    return null;
-  }
-}
 
 export function useShares() {
   const { account, expire } = useAccount();
   const [shares, setShares] = useState<Share[] | null>(null);
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [labels, setLabels] = useState<ReadonlyMap<string, Label>>(new Map());
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -59,10 +45,10 @@ export function useShares() {
     let current = true;
     const read = async (): Promise<void> => {
       const found = await Promise.all(
-        shares.map(async (share) => [share.id, await fileNameOf(share, account)] as const),
+        shares.map(async (share) => [share.id, await openLabel(account, share)] as const),
       );
       if (!current) return;
-      setNames(new Map(found.flatMap(([id, name]) => (name === null ? [] : [[id, name]]))));
+      setLabels(new Map(found.flatMap(([id, label]) => (label === null ? [] : [[id, label]]))));
     };
     void read();
     return () => {
@@ -101,5 +87,5 @@ export function useShares() {
     setAttempt((count) => count + 1);
   }, []);
 
-  return { shares, names, hasMore: next !== null, error, loadMore, stop, reload };
+  return { shares, labels, hasMore: next !== null, error, loadMore, stop, reload };
 }
