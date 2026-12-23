@@ -17,19 +17,27 @@ Encryption happens in the browser. The server stores ciphertext and never receiv
   show who opened it.
 - **No lock-in.** Any file can be saved with its key and opened with the standard age tool.
 
-How each part works, and what it does not protect against: [docs/crypto-spec.md](docs/crypto-spec.md).
-What our own security review found, and the risks we accept: [docs/security-review.md](docs/security-review.md).
+## Read more
 
-## Layout
+| Question                                      | Document                                        |
+| --------------------------------------------- | ----------------------------------------------- |
+| How do the parts fit together?                | [Architecture](docs/architecture.md)            |
+| What does it protect from, and where not?     | [Threat model and limits](docs/threat-model.md) |
+| How exactly does the encryption work?         | [Encryption specification](docs/crypto-spec.md) |
+| What did our own review find?                 | [Security review](docs/security-review.md)      |
+| How do I run a live site, and make backups?   | [Operations](docs/operations.md)                |
+| Which requests does the API know?             | [API](docs/api.md)                              |
+| How do I change public pages and legal texts? | [Publishing](docs/publishing.md)                |
+| Why was it built like this?                   | [Case study](docs/case-study.md)                |
+| What may come next?                           | [Roadmap](docs/roadmap.md)                      |
 
-| Path              | What it holds                                      |
-| ----------------- | -------------------------------------------------- |
-| `apps/web`        | React interface                                    |
-| `apps/api`        | Cloudflare Worker that serves the API and the site |
-| `packages/crypto` | Encryption, with no interface or network code      |
-| `supabase`        | Database migrations and their tests                |
-| `packages/shared` | Error codes and limits used by both sides          |
-| `e2e`             | Browser, whole-system and load tests               |
+Found a security problem? See [SECURITY.md](SECURITY.md). Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## How fast it is
+
+Sealing the largest file you can send takes about a second on a laptop. A native program is many times
+faster, and hat.sh is faster for files of hundreds of megabytes. All numbers, also the bad ones, are in
+[docs/benchmarks.md](docs/benchmarks.md), and `pnpm bench` repeats the main ones in about a minute.
 
 ## Run it
 
@@ -54,7 +62,7 @@ pnpm test:e2e     # real browsers against the built site. First: pnpm --filter @
 pnpm test:audit   # speed, accessibility and search scores of the public pages, at least 95 each
 ```
 
-`pnpm test:interop` checks our files against the official [age](https://github.com/FiloSottile/age) tool.
+`pnpm test:db` also tests backups when `AGE_BIN` is set. `pnpm test:interop` checks our files against the official [age](https://github.com/FiloSottile/age) tool.
 It needs `AGE_BIN` set to an age 1.3+ binary. With `AGE_BIN` set, `pnpm test:e2e` also opens a copy saved
 from the site.
 
