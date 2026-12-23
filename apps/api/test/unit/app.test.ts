@@ -9,7 +9,7 @@ const env = {
   APP_ENV: 'development',
   APP_ORIGIN: 'http://localhost:5173',
   DB: { connectionString: 'postgres://unused' },
-  SUPABASE_URL: 'http://127.0.0.1:54321',
+  SUPABASE_URL: 'http://127.0.0.1:24321',
   SUPABASE_SECRET_KEY: 'unused-key-for-unit-tests',
   HASH_KEY: 'unused-hash-key-for-unit-tests-00000',
 };

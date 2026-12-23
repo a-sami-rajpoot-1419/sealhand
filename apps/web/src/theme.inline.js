@@ -1,4 +1,10 @@
-// Runs before the page is drawn, so that nobody sees a flash of the wrong colours.
+// Runs before the page is drawn.
+
+// Encryption needs a secure address. The host also answers plain http, and only some browsers know by
+// themselves that this address is always secure.
+if (!self.isSecureContext) self.location.protocol = 'https:';
+
+// Nobody should see a flash of the wrong colours.
 let theme;
 try {
   theme = localStorage.getItem('theme');

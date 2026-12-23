@@ -79,6 +79,18 @@ test('checking a link offline does not use it up', async ({ page, other }) => {
   await expect(other.getByRole('button', OPEN)).toBeVisible();
 });
 
+test('sending while offline is explained, and works after reconnecting', async ({ page }) => {
+  await page.goto('/');
+  await chooseFile(page, textFile('note.txt', 'hello'));
+  await page.context().setOffline(true);
+  const seal = page.getByRole('button', { name: 'Seal and get link' });
+  await seal.click();
+  await expect(page.getByRole('alert')).toContainText('You are offline');
+  await page.context().setOffline(false);
+  await seal.click();
+  await expect(page.getByRole('heading', { name: 'Sealed and ready' })).toBeVisible();
+});
+
 test('full storage is explained and nothing typed is lost', async ({ page }) => {
   await page.route('**/api/shares', (route) =>
     route.fulfill({

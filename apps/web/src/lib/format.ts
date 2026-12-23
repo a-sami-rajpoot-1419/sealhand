@@ -12,7 +12,8 @@ export function formatSize(bytes: number): string {
     unit = next;
   }
   const rounded = value < 100 ? Math.round(value * 10) / 10 : Math.round(value);
-  return `${rounded} ${unit}`;
+  // A number and its unit stay on one line.
+  return `${rounded}\u00a0${unit}`;
 }
 
 export function formatDeadline(iso: string, now = Date.now()): string {

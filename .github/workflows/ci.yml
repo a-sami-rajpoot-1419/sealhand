@@ -20,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, 'format:check', typecheck, test, 'test:db', build]
+        # "check" is lint, format, types, unit tests and the build, all at once.
+        task: [check, 'test:db']
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
@@ -75,8 +76,19 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      # The slowest part, so the tests of each browser are shared out over several machines. GitHub's
+      # free plan runs 20 jobs at once. This file starts 16 before the last one.
       matrix:
-        engine: [chromium, firefox, webkit]
+        include:
+          - { engine: chromium, part: 1/2 }
+          - { engine: chromium, part: 2/2 }
+          - { engine: firefox, part: 1/3 }
+          - { engine: firefox, part: 2/3 }
+          - { engine: firefox, part: 3/3 }
+          - { engine: webkit, part: 1/4 }
+          - { engine: webkit, part: 2/4 }
+          - { engine: webkit, part: 3/4 }
+          - { engine: webkit, part: 4/4 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
@@ -88,8 +100,24 @@ jobs:
         with: { version: 3.7.0 }
       - run: supabase start
       - run: scripts/setup-local.sh
-      - run: pnpm --filter @sealhand/e2e exec playwright install --with-deps ${{ matrix.engine }}
-      - run: pnpm test:e2e --project=${{ matrix.engine }} --project=${{ matrix.engine }}-phone
+      # GitHub's machines have all that Chromium and Firefox need. WebKit needs more from Ubuntu, whose
+      # server can take minutes, so those packages are kept.
+      - if: matrix.engine != 'webkit'
+        run: pnpm --filter @sealhand/e2e exec playwright install ${{ matrix.engine }}
+      - if: matrix.engine == 'webkit'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/packages
+          key: webkit-packages-${{ hashFiles('e2e/package.json') }}
+      - if: matrix.engine == 'webkit'
+        run: |
+          mkdir -p ~/packages
+          echo "Dir::Cache::Archives \"$HOME/packages/\"; APT::Keep-Downloaded-Packages \"true\";" |
+            sudo tee /etc/apt/apt.conf.d/99-packages
+          pnpm --filter @sealhand/e2e exec playwright install --with-deps webkit
+          sudo rm -rf ~/packages/partial ~/packages/lock
+          sudo chown -R "$USER" ~/packages
+      - run: pnpm test:e2e --project=${{ matrix.engine }} --project=${{ matrix.engine }}-phone --shard=${{ matrix.part }}
 
   reproducible:
     runs-on: ubuntu-latest
