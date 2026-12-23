@@ -46,6 +46,10 @@ jobs:
           echo "$AGE_SHA256  age.tar.gz" | sha256sum -c
           tar -xzf age.tar.gz -C "$RUNNER_TEMP"
       - run: AGE_BIN="$RUNNER_TEMP/age/age" pnpm test:interop
+      - name: Make a backup and restore it
+        run: |
+          AGE_BIN="$RUNNER_TEMP/age/age" scripts/with-database.sh \
+            pnpm --filter @sealhand/db exec vitest run tests/backup.test.ts
 
   stack:
     runs-on: ubuntu-latest
