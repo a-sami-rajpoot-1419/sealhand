@@ -5,7 +5,7 @@ import { LocalPanel } from '@/features/local/local-panel';
 export function LocalPage() {
   return (
     <>
-      <PageMeta title="Lock a file on your device" />
+      <PageMeta path="/lock" />
       <Hero
         title="Lock a file without sending it."
         lead="For a USB stick, a backup or your own cloud drive. Your browser does all the work and nothing is uploaded."

@@ -26,7 +26,7 @@ export const test = base.extend<Fixtures>({
   problems: [
     async ({ page }, use) => {
       const problems: string[] = [];
-      watch(page, problems);
+      await watch(page, problems);
       await use(problems);
       expect(problems).toEqual([]);
     },
@@ -35,13 +35,20 @@ export const test = base.extend<Fixtures>({
   other: async ({ browser, problems, contextOptions }, use) => {
     const context = await browser.newContext({ ...contextOptions, extraHTTPHeaders: newVisitor() });
     const page = await context.newPage();
-    watch(page, problems);
+    await watch(page, problems);
     await use(page);
     await context.close();
   },
 });
 
-function watch(page: Page, problems: string[]): void {
+async function watch(page: Page, problems: string[]): Promise<void> {
+  // A blocked attempt to use eval appears nowhere else.
+  await page.addInitScript(() => {
+    addEventListener('securitypolicyviolation', ({ violatedDirective, blockedURI }) => {
+      // eslint-disable-next-line no-console -- how the page tells the test
+      console.error(`Blocked by the content policy: ${violatedDirective} ${blockedURI}`);
+    });
+  });
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => {
     // Browsers log every refused request themselves. Those are part of what is being tested.
@@ -65,8 +72,14 @@ export async function contentOf(download: Download): Promise<Buffer> {
 export const nameOf = (download: Download): string =>
   download.suggestedFilename().replaceAll('_', ' ');
 
-export async function chooseFile(page: Page, file: ReturnType<typeof textFile>): Promise<void> {
-  await page.locator('input[type=file]').setInputFiles(file);
+export async function chooseFile(
+  page: Page,
+  file: ReturnType<typeof textFile> | string,
+): Promise<void> {
+  const input = page.locator('input[type=file]');
+  // Playwright would also put a file into a disabled input, which a person cannot.
+  await expect(input).toBeEnabled();
+  await input.setInputFiles(file);
 }
 
 /** Sends a file from the home page and returns its link. */

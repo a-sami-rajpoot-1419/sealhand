@@ -51,8 +51,21 @@ pnpm test:db      # permissions, quotas and races on a temporary Postgres
 pnpm test:stack   # whole journeys on the local stack
 pnpm test:load    # the local stack under pressure, about 40 seconds
 pnpm test:e2e     # real browsers against the built site. First: pnpm --filter @sealhand/e2e exec playwright install
+pnpm test:audit   # speed, accessibility and search scores of the public pages, at least 95 each
 ```
 
 `pnpm test:interop` checks our files against the official [age](https://github.com/FiloSottile/age) tool.
 It needs `AGE_BIN` set to an age 1.3+ binary. With `AGE_BIN` set, `pnpm test:e2e` also opens a copy saved
 from the site.
+
+`pnpm test:audit` checks the last build. It needs `LIGHTHOUSE_BIN` set to a copy of
+[Lighthouse](https://github.com/GoogleChrome/lighthouse) 13.
+
+## Before a release
+
+```bash
+pnpm release:check
+```
+
+It fails while something is still a placeholder: the operator's name and contact, the site's address or the
+production database. How to publish new terms: [docs/publishing.md](docs/publishing.md).

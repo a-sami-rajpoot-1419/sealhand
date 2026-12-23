@@ -24,12 +24,12 @@ export function SiteHeader() {
           <span className="tracking-tight">Sealhand</span>
         </Link>
         <nav aria-label="Main" className="flex items-center gap-1 sm:gap-2">
-          <a
-            href="/#how-it-works"
-            className="hidden rounded-md px-3 py-2 text-base text-field-muted hover:text-field-foreground md:block"
+          <Link
+            to="/help"
+            className="hidden rounded-md px-3 py-2 text-base text-field-muted hover:text-field-foreground sm:block"
           >
-            How it works
-          </a>
+            Help
+          </Link>
           <Link
             to="/lock"
             className="hidden rounded-md px-3 py-2 text-base text-field-muted hover:text-field-foreground md:block"

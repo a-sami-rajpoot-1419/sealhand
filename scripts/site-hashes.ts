@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../apps/web/dist/', import.meta.url));
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
+/** Instructions for the host, which it applies and does not serve. */
+const HOST_FILES = new Set(['_headers', '_redirects']);
 const say = (text: string): boolean => process.stdout.write(`${text}\n`);
 
 const entries = await readdir(dist, { recursive: true, withFileTypes: true });
@@ -33,8 +35,7 @@ if (!site) {
 } else {
   let wrong = 0;
   for (const [file, hash] of hashes) {
-    // Instructions for the host, which it applies and does not serve.
-    if (file === '_headers') continue;
+    if (HOST_FILES.has(file)) continue;
     const response = await fetch(new URL(file === 'index.html' ? '/' : `/${file}`, site));
     const same = response.ok && sha256(await response.bytes()) === hash;
     if (!same) {
@@ -42,6 +43,10 @@ if (!site) {
       say(`DIFFERENT  ${file}`);
     }
   }
-  say(wrong ? `${wrong} files differ from this source.` : `All ${hashes.size - 1} files match.`);
+  say(
+    wrong
+      ? `${wrong} files differ from this source.`
+      : `All ${hashes.size - HOST_FILES.size} files match.`,
+  );
   if (wrong) process.exitCode = 1;
 }

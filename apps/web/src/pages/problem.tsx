@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 export function NotFoundPage() {
   return (
     <>
-      <PageMeta title="Page not found" indexed={false} />
+      <PageMeta title="Page not found" />
       <Hero
         title="There is nothing here."
         lead="The address may be mistyped, or the page has moved."
@@ -30,7 +30,7 @@ export function CrashPage() {
   console.error(error);
   return (
     <>
-      <PageMeta title="Something went wrong" indexed={false} />
+      <PageMeta title="Something went wrong" />
       <Hero title="This page stopped working." lead="Reloading usually fixes it.">
         <p>Your files are not affected.</p>
         <Button

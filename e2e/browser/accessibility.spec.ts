@@ -24,6 +24,10 @@ const PUBLIC = [
   '/receipts',
   '/without-sealhand',
   '/report',
+  '/help',
+  '/help/payment-details',
+  '/legal',
+  '/legal/privacy',
   '/sign-up',
   '/sign-in',
   '/recover',
@@ -44,7 +48,7 @@ test('sending, opening and account pages are accessible', async ({ page, other }
   await signUp(page);
   const long = `${'a-very-long-file-name-'.repeat(6)}.txt`;
   await page.getByRole('link', { name: 'Send a file' }).click();
-  await page.locator('input[type=file]').setInputFiles(textFile(long, 'x'));
+  await chooseFile(page, textFile(long, 'x'));
   await page.getByLabel('Add a password').click();
   await check(page);
   await page.getByLabel('Password', { exact: true }).fill('plum kettle');

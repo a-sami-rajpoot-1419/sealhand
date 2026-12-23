@@ -8,7 +8,12 @@ import {
   toBase64Url,
   type Vault,
 } from '@sealhand/crypto';
-import { errorBody, type PasswordSettings, type VaultResponse } from '@sealhand/shared';
+import {
+  CURRENT_AGREEMENTS,
+  errorBody,
+  type PasswordSettings,
+  type VaultResponse,
+} from '@sealhand/shared';
 import { inject } from 'vitest';
 import { emailedCode, newEmail } from './mail.ts';
 
@@ -112,6 +117,7 @@ export async function accountRequest(email: string, password: string) {
     sealedSigningKey: toBase64Url(sealed.signingKey),
     recipient: vault.keys.recipient,
     signingPublicKey: toBase64Url(vault.signing.publicKey),
+    accepted: CURRENT_AGREEMENTS,
   };
   return { person, request };
 }

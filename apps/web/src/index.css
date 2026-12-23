@@ -94,6 +94,11 @@
     border-color: var(--crease);
   }
 
+  /* Disabled only for a moment while the page's code loads, so it should not look switched off. */
+  .when-ready:disabled * {
+    opacity: 1 !important;
+  }
+
   body {
     background: var(--paper);
     color: var(--ink);

@@ -17,7 +17,7 @@ export function AccountDeletedPage() {
 
   return (
     <>
-      <PageMeta title="Account deleted" indexed={false} />
+      <PageMeta title="Account deleted" />
       <Hero
         title="Your account is deleted."
         lead="Your links no longer work, and the stored files are being removed."

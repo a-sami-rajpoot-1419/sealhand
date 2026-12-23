@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 import { token } from './fields.ts';
 
 export const REPORT_REASONS = ['malware', 'fraud', 'illegal', 'copyright', 'other'] as const;

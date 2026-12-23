@@ -1,4 +1,5 @@
 import {
+  acceptLegalRequest,
   type accountResponse,
   AppError,
   changePasswordRequest,
@@ -9,6 +10,7 @@ import {
   type ListSharesResponse,
   type newPassword,
   type PasswordSettings,
+  type pendingLegalResponse,
   recoverRequest,
   resetPasswordRequest,
   shareId,
@@ -176,7 +178,8 @@ export const accounts = new Hono<AppEnv>()
         ${decode(settings.salt)}, ${settings.memory}, ${settings.iterations},
         ${decode(sealedByPassword)}, ${decode(body.sealedByRecovery)},
         ${decode(body.sealedIdentity)}, ${decode(body.sealedSigningKey)}, ${body.recipient},
-        ${decode(body.signingPublicKey)}, ${recoveryHash})`,
+        ${decode(body.signingPublicKey)}, ${recoveryHash},
+        ${JSON.stringify(body.accepted)}::text::jsonb)`,
     );
     await startSession(c, sql, userId, 'full');
     return c.body(null, 201);
@@ -250,6 +253,25 @@ export const accounts = new Hono<AppEnv>()
     const session = await requireSession(c);
     const userId = await sessionUser(services(c.get('config')).sql, session, 'full');
     return c.json<z.infer<typeof accountResponse>>({ email: await identity(c).emailOf(userId) });
+  })
+
+  .get('/legal', async (c) => {
+    const session = await requireSession(c);
+    const { sql } = services(c.get('config'));
+    const rows = await call(
+      () => sql<{ id: string }[]>`select id from api.pending_agreements(${session})`,
+    );
+    return c.json<z.infer<typeof pendingLegalResponse>>({ pending: rows.map(({ id }) => id) });
+  })
+
+  .post('/legal', async (c) => {
+    const { accepted } = await readJson(c.req.raw, acceptLegalRequest);
+    const session = await requireSession(c);
+    const { sql } = services(c.get('config'));
+    await call(
+      () => sql`select api.accept_legal(${session}, ${JSON.stringify(accepted)}::text::jsonb)`,
+    );
+    return c.body(null, 204);
   })
 
   .get('/vault', async (c) => {

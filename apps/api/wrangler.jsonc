@@ -6,7 +6,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "../web/dist",
-    "not_found_handling": "single-page-application",
+    // Pages that belong to one person or one link are sent to an empty page by web/public/_redirects.
+    "not_found_handling": "404-page",
     "run_worker_first": ["/api/*"],
   },
   // The database id is not secret. It is filled in when the production database exists.

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FileDrop } from '@/components/file-drop';
 import { FormError } from '@/components/form-error';
 import { PageMeta } from '@/components/page-meta';
+import { WhenReady } from '@/components/when-ready';
 import { Button } from '@/components/ui/button';
 import { checkProof, type ProofResult, recomputeLog } from '@/features/receipts/public-log';
 import { useTask } from '@/hooks/use-task';
@@ -25,7 +26,7 @@ const DOES_NOT_PROVE = [
 export function ReceiptsPage() {
   return (
     <>
-      <PageMeta title="Check a receipt" />
+      <PageMeta path="/receipts" />
       <div className="mx-auto w-full max-w-4xl space-y-16 px-5 py-14 sm:px-8">
         <div>
           <h1 className="text-4xl font-semibold sm:text-5xl">Check a receipt</h1>
@@ -34,7 +35,9 @@ export function ReceiptsPage() {
             a public log that covers every earlier entry, so we cannot quietly change the past.
           </p>
         </div>
-        <CheckFile />
+        <WhenReady>
+          <CheckFile />
+        </WhenReady>
         <div className="grid gap-10 md:grid-cols-2">
           <Points title="What a receipt shows" points={PROVES} />
           <Points title="What it cannot show" points={DOES_NOT_PROVE} />

@@ -2,7 +2,7 @@
  * Receipts: a signed note that a file was opened, kept in a log where each entry covers the ones
  * before it. Changing or removing an old entry changes every later value.
  */
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 import { type Bytes, concat, frame, fromBase64Url, fromUtf8, toBase64Url, utf8 } from './bytes.ts';
 import { CryptoError } from './errors.ts';
 import { sha256 } from './hash.ts';

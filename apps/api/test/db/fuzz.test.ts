@@ -66,6 +66,7 @@ const BODIES: [method: string, path: string, body: object][] = [
       sealedSigningKey: text(61),
       recipient: `age1pq1${'q'.repeat(1952)}`,
       signingPublicKey: text(32),
+      accepted: { terms: '2026-12-23', 'acceptable-use': '2026-12-23' },
     },
   ],
   ['POST', '/account/recover', { recoveryToken: text(32) }],

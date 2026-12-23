@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 import { sealed } from './fields.ts';
 
 export const addReceiptRequest = z.strictObject({

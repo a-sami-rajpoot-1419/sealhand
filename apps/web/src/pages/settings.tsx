@@ -30,7 +30,7 @@ export function SettingsPage() {
   const { email, account } = useAccount();
   return (
     <>
-      <PageMeta title="Settings" indexed={false} />
+      <PageMeta title="Settings" />
       <h1 className="mt-10 text-4xl font-semibold">Settings</h1>
       <p className="mt-2 break-words text-muted-foreground">Signed in as {email}</p>
       <div className="mt-8 divide-y border-y">

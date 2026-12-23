@@ -24,6 +24,8 @@ import {
   signInSettingsResponse,
   vaultResponse,
   verifyCodeResponse,
+  CURRENT_AGREEMENTS,
+  pendingLegalResponse,
 } from '@sealhand/shared';
 import type { z } from 'zod';
 
@@ -214,6 +216,12 @@ export const api = {
   },
 
   getAccount: (signal?: AbortSignal) => read(accountResponse, '/account', { signal, retry: true }),
+  pendingLegal: (signal?: AbortSignal) =>
+    read(pendingLegalResponse, '/account/legal', { signal, retry: true }),
+  async acceptLegal() {
+    const json = { accepted: CURRENT_AGREEMENTS };
+    await send('/account/legal', { method: 'POST', json, retry: true });
+  },
   async changePassword(currentAuthSecret: string, password: NewPassword) {
     const json = { currentAuthSecret, password };
     await send('/account/password', { method: 'POST', json });

@@ -22,7 +22,7 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
 export function WithoutSealhandPage() {
   return (
     <>
-      <PageMeta title="Open your files without Sealhand" />
+      <PageMeta path="/without-sealhand" />
       <div className="mx-auto w-full max-w-3xl space-y-10 px-5 py-14 sm:px-8">
         <div>
           <h1 className="text-4xl font-semibold sm:text-5xl">Open your files without us</h1>

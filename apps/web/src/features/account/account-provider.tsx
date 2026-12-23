@@ -1,5 +1,6 @@
 import { AppError } from '@sealhand/shared';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { useHydrated } from '@/hooks/use-hydrated';
 import { api } from '@/lib/api';
 import { AccountContext, type AccountState } from './account-context';
 
@@ -26,14 +27,18 @@ function writeHint(on: boolean): void {
   }
 }
 
+const CHECKING: AccountState = { ...OUT, status: 'checking' };
+
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AccountState>(() =>
-    readHint() ? { ...OUT, status: 'checking' } : OUT,
-  );
+  // Finished HTML is made for a visitor without an account, and must first be shown like that.
+  const hydrated = useHydrated();
+  /** Null until the server has answered or the person has signed in or out. */
+  const [known, setKnown] = useState<AccountState | null>(null);
+  const state = known ?? (hydrated && readHint() ? CHECKING : OUT);
 
   const expire = useCallback(() => {
     writeHint(false);
-    setState(OUT);
+    setKnown(OUT);
   }, []);
 
   useEffect(() => {
@@ -41,13 +46,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
     api.getAccount(controller.signal).then(
       ({ email }) => {
-        setState((now) => (now.status === 'checking' ? { ...now, status: 'in', email } : now));
+        setKnown((now) => now ?? { ...OUT, status: 'in', email });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
         // Only a clear "no" forgets the session. An outage leaves the hint for the next visit.
         if (error instanceof AppError && error.code === 'unauthenticated') writeHint(false);
-        setState((now) => (now.status === 'checking' ? OUT : now));
+        setKnown((now) => now ?? OUT);
       },
     );
     return () => {
@@ -60,7 +65,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       ...state,
       enter(email: string, account: NonNullable<AccountState['account']>) {
         writeHint(true);
-        setState({ status: 'in', email, account });
+        setKnown({ status: 'in', email, account });
       },
       async signOut() {
         await api.signOut();

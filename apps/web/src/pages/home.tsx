@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { Hero } from '@/components/hero';
+import { PageMeta } from '@/components/page-meta';
 import { SendPanel } from '@/features/send/send-panel';
 
 const STEPS = [
@@ -56,7 +57,7 @@ const MORE = [
 export function HomePage() {
   return (
     <>
-      <title>Sealhand: send files only they can open</title>
+      <PageMeta path="/" />
       <Hero
         size="large"
         title="Send files only they can open."

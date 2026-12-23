@@ -13,7 +13,7 @@ export function PaymentPage() {
   const { account } = useAccount();
   return (
     <>
-      <PageMeta title="Send payment details" indexed={false} />
+      <PageMeta title="Send payment details" />
       <h1 className="mt-10 text-4xl font-semibold">Send payment details</h1>
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] md:gap-14">
         <div>

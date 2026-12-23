@@ -1,12 +1,10 @@
-import { formatLink, type PaymentDetails, randomBytes, toBase64Url } from '@sealhand/crypto';
+import type { PaymentDetails } from '@sealhand/crypto';
 import { AppError } from '@sealhand/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAccount } from '@/features/account/account-context';
-import { sealLabel } from '@/features/account/label';
 import { api } from '@/lib/api';
 import { runCrypto } from '@/lib/crypto-client';
 import { explain } from '@/lib/explain';
-import { safeFileName } from '@/lib/file-name';
 import { abandonUpload, uploadSealed } from '@/lib/transfer';
 import type { SealedShare } from '@/workers/operations';
 
@@ -79,34 +77,14 @@ export function useSend() {
       };
 
       let abandon: (() => void) | undefined;
-      const manageToken = toBase64Url(randomBytes(32));
       try {
         setState({ step: 'sealing', progress: 0 });
-        const sealed = await seal();
+        const [flow, sealed] = await Promise.all([import('./send-flow'), seal()]);
+        const manageToken = flow.newManageToken();
         const name =
           'file' in content ? content.file.name : `Payment details for ${content.payment.payee}`;
         setState({ step: 'uploading', progress: 0 });
-        // Without an unlocked account there is nowhere safe to keep the receipt key.
-        const history = account && {
-          receiptKey: sealed.receiptKey,
-          sealedLabel: await sealLabel(account, sealed.id, {
-            name: safeFileName(name),
-            digest: toBase64Url(sealed.digest),
-            receiptKey: sealed.receiptKey,
-            ...(sealed.words && { words: sealed.words }),
-          }),
-        };
-        const request = {
-          id: sealed.id,
-          manageToken,
-          ...sealed.tokens,
-          ...(sealed.passwordSalt !== null && { passwordSalt: sealed.passwordSalt }),
-          sealedIdentity: sealed.sealedIdentity,
-          size: sealed.body.size,
-          ...(options.once && { maxOpens: 1 }),
-          ageSeconds: options.ageSeconds,
-          ...history,
-        };
+        const request = await flow.shareRequest(sealed, name, manageToken, account, options);
         const create = () => api.createShare(request, signal);
         const { expiresAt } = await create().catch(async (error: unknown) => {
           if (!(error instanceof AppError) || error.code !== 'unauthenticated') throw error;
@@ -130,7 +108,7 @@ export function useSend() {
           step: 'sent',
           sent: {
             id: sealed.id,
-            link: formatLink(window.location.origin, sealed.id, sealed.secret),
+            link: flow.linkTo(sealed),
             name,
             size: 'file' in content ? content.file.size : null,
             expiresAt,
@@ -138,7 +116,7 @@ export function useSend() {
             options,
             manageToken,
             words: sealed.words ?? null,
-            receipts: history !== null,
+            receipts: account !== null,
           },
         });
       } catch (error) {

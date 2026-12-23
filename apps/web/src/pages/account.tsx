@@ -41,7 +41,7 @@ export function AccountPage() {
 
   return (
     <>
-      <PageMeta title="Sent files" indexed={false} />
+      <PageMeta title="Sent files" />
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-4xl font-semibold">Sent files</h1>
         <div className="flex flex-wrap gap-2">

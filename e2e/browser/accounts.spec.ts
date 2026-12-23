@@ -1,5 +1,6 @@
 import { newEmail } from '../stack/mail.ts';
 import {
+  chooseFile,
   confirmEmail,
   contentOf,
   expect,
@@ -20,7 +21,7 @@ test('sent files are listed, stay private and can be stopped', async ({ page, ot
 
   await page.getByRole('link', { name: 'Send a file' }).click();
   await expect(page.getByText('Up to 50 MB')).toBeVisible();
-  await page.locator('input[type=file]').setInputFiles(textFile('Contract.txt', 'signed'));
+  await chooseFile(page, textFile('Contract.txt', 'signed'));
   await page.getByText('7 days').click();
   await page.getByRole('button', { name: 'Seal and get link' }).click();
   await expect(page.getByRole('heading', { name: 'Sealed and ready' })).toBeVisible();
@@ -90,7 +91,7 @@ test('a forgotten password is recovered with the key', async ({ page, other }) =
 test('a session that ended elsewhere is explained when sending', async ({ page, other }) => {
   const { email } = await signUp(page);
   await page.getByRole('link', { name: 'Send a file' }).click();
-  await page.locator('input[type=file]').setInputFiles(textFile('note.txt', 'hello'));
+  await chooseFile(page, textFile('note.txt', 'hello'));
 
   await signIn(other, email, PASSWORD);
   await other.getByRole('link', { name: 'Settings' }).click();

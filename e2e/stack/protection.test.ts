@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import { randomBytes, toBase64Url } from '@sealhand/crypto';
 import { expect, it } from 'vitest';
 import { newEmail } from './mail.ts';
-import { signUp, Visitor } from './visitor.ts';
+import { accountRequest, signUp, Visitor } from './visitor.ts';
 
 const token = (): string => toBase64Url(randomBytes(32));
 const share = () => ({
@@ -57,4 +57,19 @@ it('a reported file is taken down, and its sender is told why they cannot send',
   expect(shares.map(({ state }) => state)).toEqual(['removed']);
   // Others are not affected.
   expect(await reader.failure('POST', '/shares', share())).toBeNull();
+});
+
+it('an account needs an agreement to the current terms', async () => {
+  const visitor = new Visitor();
+  const email = newEmail();
+  await visitor.verifyEmail(email);
+  const { request } = await accountRequest(email, 'correct horse battery');
+  const { accepted, ...without } = request;
+  expect(await visitor.failure('POST', '/account', without)).toBe('bad_request');
+  const old = { ...accepted, terms: '2020-01-01' };
+  expect(await visitor.failure('POST', '/account', { ...request, accepted: old })).toBe(
+    'bad_request',
+  );
+  await visitor.must('POST', '/account', request);
+  expect(await visitor.must('GET', '/account/legal')).toEqual({ pending: [] });
 });

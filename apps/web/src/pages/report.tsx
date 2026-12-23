@@ -1,10 +1,11 @@
 import { PageMeta } from '@/components/page-meta';
+import { WhenReady } from '@/components/when-ready';
 import { ReportForm } from '@/features/report/report-form';
 
 export function ReportPage() {
   return (
     <>
-      <PageMeta title="Report a file" />
+      <PageMeta path="/report" />
       <div className="mx-auto w-full max-w-2xl space-y-10 px-5 py-14 sm:px-8">
         <div>
           <h1 className="text-4xl font-semibold sm:text-5xl">Report a file</h1>
@@ -13,7 +14,9 @@ export function ReportPage() {
             something harmful, tell us. We can stop the link and block whoever sent it.
           </p>
         </div>
-        <ReportForm />
+        <WhenReady>
+          <ReportForm />
+        </WhenReady>
       </div>
     </>
   );
