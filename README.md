@@ -18,6 +18,7 @@ Encryption happens in the browser. The server stores ciphertext and never receiv
 - **No lock-in.** Any file can be saved with its key and opened with the standard age tool.
 
 How each part works, and what it does not protect against: [docs/crypto-spec.md](docs/crypto-spec.md).
+What our own security review found, and the risks we accept: [docs/security-review.md](docs/security-review.md).
 
 ## Layout
 
@@ -28,16 +29,17 @@ How each part works, and what it does not protect against: [docs/crypto-spec.md]
 | `packages/crypto` | Encryption, with no interface or network code      |
 | `supabase`        | Database migrations and their tests                |
 | `packages/shared` | Error codes and limits used by both sides          |
+| `e2e`             | Browser, whole-system and load tests               |
 
 ## Run it
 
-Needs Node 22.12+, pnpm 12 and Docker and the
+Needs Node 22.18+, pnpm 12, Docker and the
 [Supabase CLI](https://supabase.com/docs/guides/local-development).
 
 ```bash
 pnpm install
 supabase start              # local database, storage, sign-in and test inbox
-scripts/setup-local.sh      # writes apps/api/.env
+scripts/setup-local.sh      # writes the local .env files
 pnpm dev
 ```
 
@@ -47,6 +49,7 @@ pnpm dev
 pnpm check        # lint, format, types, unit tests, build
 pnpm test:db      # permissions, quotas and races on a temporary Postgres
 pnpm test:stack   # whole journeys on the local stack
+pnpm test:load    # the local stack under pressure, about 40 seconds
 pnpm test:e2e     # real browsers against the built site. First: pnpm --filter @sealhand/e2e exec playwright install
 ```
 
