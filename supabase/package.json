@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
+    "live": "node --env-file=../.env.production live.ts",
+    "live:moderate": "node --env-file=../.env.production moderate.ts",
     "moderate": "node --env-file-if-exists=.env moderate.ts",
     "test:db": "vitest run"
   },

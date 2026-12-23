@@ -16,7 +16,13 @@ export ADMIN_DATABASE_URL
 # Sessions are left out, so that everyone signs in again after a restore.
 # An unfinished file must never look like a backup, so it gets its name at the end.
 trap 'rm -f "$target.part"' EXIT
-docker run --rm --network host -e ADMIN_DATABASE_URL postgres:17-alpine sh -c \
+# A remote database must prove that it is Supabase's before it is sent the password.
+tls=()
+case "$ADMIN_DATABASE_URL" in
+  *@127.0.0.1:* | *@localhost:*) ;;
+  *) tls=(-e PGSSLMODE=verify-full -e PGSSLROOTCERT=/ca.crt -v "$PWD/supabase/ca.crt:/ca.crt:ro") ;;
+esac
+docker run --rm --network host -e ADMIN_DATABASE_URL "${tls[@]}" postgres:17-alpine sh -c \
   'pg_dump "$ADMIN_DATABASE_URL" --data-only --no-owner --no-privileges \
     --table="app.*" --exclude-table-data=app.sessions --exclude-table-data=app.rate_limits \
     --table=auth.users --table=auth.identities' |

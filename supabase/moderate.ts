@@ -2,6 +2,8 @@
  * Handles abuse reports. Run by an operator with database access: there is no admin page or admin
  * API, so there is none to attack.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import postgres from 'postgres';
 
 const HELP = `Usage: pnpm moderate <command>
@@ -13,8 +15,7 @@ const HELP = `Usage: pnpm moderate <command>
   unblock <sender>   Lift a block
 
 <file> is a link or the id in it. We cannot open files, so judge by the report.
-Set ADMIN_DATABASE_URL in supabase/.env. A remote database must prove its identity: set
-NODE_EXTRA_CA_CERTS to its certificate file.`;
+This is for the local database. For the live one, use: pnpm live:moderate <command>`;
 
 /** Reports come from strangers, and a raw escape code could rewrite what the terminal shows. */
 const plain = (text: string): string =>
@@ -102,7 +103,9 @@ if (!command || command === 'help') {
   const address = process.env.ADMIN_DATABASE_URL;
   if (!address) throw new Error('ADMIN_DATABASE_URL is not set. See supabase/.env.example.');
   const local = ['localhost', '127.0.0.1'].includes(new URL(address).hostname);
-  const sql = postgres(address, { max: 1, ssl: local ? false : 'verify-full' });
+  // A remote database must prove that it is Supabase's.
+  const ca = readFileSync(join(import.meta.dirname, 'ca.crt'), 'utf8');
+  const sql = postgres(address, { max: 1, ssl: local ? false : { ca, rejectUnauthorized: true } });
   try {
     // The administrator can do anything, so step down to the role that only reaches our tables.
     await sql`set role sealhand_definer`;
