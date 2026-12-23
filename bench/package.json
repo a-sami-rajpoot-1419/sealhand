@@ -9,10 +9,10 @@
     "docs": "node docs.ts"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.0",
+    "@playwright/test": "1.65.2",
     "@sealhand/crypto": "workspace:*",
     "@types/libsodium-wrappers": "0.7.10",
-    "libsodium-wrappers": "0.7.10",
+    "libsodium-wrappers": "0.8.4",
     "vite": "^8.0.0",
     "prettier": "^3.6.0"
   },
