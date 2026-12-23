@@ -10,9 +10,22 @@ export default tseslint.config(
       '**/.wrangler/**',
       '**/worker-configuration.d.ts',
       '**/node_modules/**',
+      '**/test-results/**',
     ],
   },
   js.configs.recommended,
+  {
+    // A service worker is served as written, so it is plain JavaScript.
+    files: ['apps/web/public/*.js'],
+    languageOptions: {
+      globals: {
+        self: 'readonly',
+        URL: 'readonly',
+        Response: 'readonly',
+        ReadableStream: 'readonly',
+      },
+    },
+  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.strictTypeChecked],

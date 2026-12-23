@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   createVault,
   fromBase64Url,
@@ -11,9 +10,8 @@ import {
 } from '@sealhand/crypto';
 import { errorBody, type PasswordSettings, type VaultResponse } from '@sealhand/shared';
 import { inject } from 'vitest';
-import { setting } from './settings.ts';
+import { emailedCode, newEmail } from './mail.ts';
 
-const MAIL = `${setting('MAILPIT_URL')}/api/v1`;
 let nextAddress = Math.floor(Math.random() * 60_000);
 
 /** One browser: keeps its own cookies and network address. */
@@ -71,29 +69,6 @@ export class Visitor {
   }
 }
 
-export async function emailedCode(email: string): Promise<string> {
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const query = new URLSearchParams({ query: `to:"${email}"` });
-    const found = (await (await fetch(`${MAIL}/search?${query}`)).json()) as {
-      messages: { ID: string }[];
-    };
-    const id = found.messages[0]?.ID;
-    if (id) {
-      const message = (await (await fetch(`${MAIL}/message/${id}`)).json()) as { Text: string };
-      await fetch(`${MAIL}/messages`, {
-        method: 'DELETE',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ IDs: [id] }),
-      });
-      const code = /\b\d{8}\b/.exec(message.Text)?.[0];
-      if (!code) throw new Error('No code in the email');
-      return code;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error(`No email arrived for ${email}`);
-}
-
 export interface Person {
   email: string;
   password: string;
@@ -140,8 +115,6 @@ export async function accountRequest(email: string, password: string) {
   };
   return { person, request };
 }
-
-export const newEmail = (): string => `${randomUUID()}@example.test`;
 
 export async function signUp(
   visitor: Visitor,

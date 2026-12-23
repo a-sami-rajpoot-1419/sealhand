@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createLink,
@@ -10,7 +10,10 @@ import {
   decryptMetadata,
   encryptFile,
   type KeyPair,
+  linkKeys,
+  lockWithPassword,
   openLink,
+  unlockWithPassword,
 } from '../src/index.ts';
 import { bigRandom, collect, streamOf } from '../test/helpers.ts';
 
@@ -24,7 +27,8 @@ let keyFile: string;
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'sealhand-interop-'));
   const link = await createLink();
-  keys = await openLink(link.shareId, link.secret, link.sealedIdentity);
+  const { wrapKey } = await linkKeys(link.secret);
+  keys = await openLink(link.shareId, wrapKey, link.sealedIdentity);
   keyFile = join(dir, 'key.txt');
   writeFileSync(keyFile, `${keys.identity}\n`, { mode: 0o600 });
 });
@@ -60,5 +64,30 @@ describe.each([0, 1, 65535, 65536, 65537, 5_000_000])('%i bytes', (size) => {
     run('-r', keys.recipient, '-o', output, input);
     const opened = await decryptBytes(new Uint8Array(readFileSync(output)), keys.identity);
     expect(Buffer.from(opened).equals(plain)).toBe(true);
+  });
+});
+
+describe('files locked with a password', () => {
+  const password = 'plum kettle river';
+  // The official tool only reads a password from a terminal, or through this plugin it ships with.
+  const runWithPassword = (...args: string[]): void => {
+    const PATH = `${dirname(age)}:${process.env.PATH ?? ''}`;
+    execFileSync(age, args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, PATH, AGE_PASSPHRASE: password },
+    });
+  };
+
+  it('open in either direction', async () => {
+    const plain = bigRandom(200_000);
+    const [ours, theirs, output] = ['p.ours', 'p.theirs', 'p.out'].map((n) => join(dir, n));
+    if (!ours || !theirs || !output) throw new Error('unreachable');
+    writeFileSync(ours, await collect(await lockWithPassword(streamOf(plain), password)));
+    runWithPassword('-d', '-j', 'batchpass', '-o', output, ours);
+    expect(readFileSync(output).equals(plain)).toBe(true);
+
+    runWithPassword('-e', '-j', 'batchpass', '-o', theirs, output);
+    const opened = await unlockWithPassword(streamOf(readFileSync(theirs)), password);
+    expect(Buffer.from(await collect(opened)).equals(plain)).toBe(true);
   });
 });

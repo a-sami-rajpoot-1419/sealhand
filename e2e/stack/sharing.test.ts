@@ -5,6 +5,7 @@ import {
   decryptMetadata,
   encryptFile,
   fromBase64Url,
+  linkKeys,
   openLink,
   randomBytes,
   toBase64Url,
@@ -76,7 +77,8 @@ it('carries a 50 MB password-protected file through real storage, once, unchange
     parts.push(await got.arrayBuffer());
   }
   const sealedIdentity = fromBase64Url(opened.sealedIdentity);
-  const { identity } = await openLink(link.shareId, link.secret, sealedIdentity, password);
+  const { wrapKey } = await linkKeys(link.secret, password);
+  const { identity } = await openLink(link.shareId, wrapKey, sealedIdentity);
   const details = await decryptMetadata(fromBase64Url(opened.sealedMetadata), identity);
   expect(details.name).toBe('plans.zip');
   const received = await collect(await decryptFile(streamOf(new Blob(parts)), identity, details));

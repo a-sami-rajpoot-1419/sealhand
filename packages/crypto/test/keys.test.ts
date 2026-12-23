@@ -9,7 +9,7 @@ import {
   formatLink,
   generateRecoveryKey,
   generateSigningKey,
-  linkTokens,
+  linkKeys,
   newSalt,
   openLink,
   openNote,
@@ -95,8 +95,9 @@ describe('links', () => {
     const link = await createLink();
     const url = new URL(formatLink('https://sealhand.test', link.shareId, link.secret));
     const secret = parseSecret(url.hash);
-    expect(await openLink(link.shareId, secret, link.sealedIdentity)).toEqual(link.keys);
-    expect(await linkTokens(secret)).toEqual(link.tokens);
+    const { wrapKey, ...tokens } = await linkKeys(secret);
+    expect(await openLink(link.shareId, wrapKey, link.sealedIdentity)).toEqual(link.keys);
+    expect(tokens).toEqual(link.tokens);
     expect(url.pathname + url.search).not.toContain(url.hash.slice(1));
   });
 
@@ -104,19 +105,23 @@ describe('links', () => {
     const password = { password: 'correct horse', salt: newSalt() };
     const link = await createLink(password);
     const { shareId, secret, sealedIdentity } = link;
-    expect(await openLink(shareId, secret, sealedIdentity, password)).toEqual(link.keys);
-    await expect(openLink(shareId, secret, sealedIdentity)).rejects.toThrow();
+    const openWith = async (...args: Parameters<typeof linkKeys>) =>
+      openLink(shareId, (await linkKeys(...args)).wrapKey, sealedIdentity);
     const wrong = { ...password, password: 'wrong' };
-    await expect(openLink(shareId, secret, sealedIdentity, wrong)).rejects.toThrow();
-    await expect(openLink(shareId, randomBytes(32), sealedIdentity, password)).rejects.toThrow();
-    const guess = await linkTokens(secret, wrong);
+    expect(await openWith(secret, password)).toEqual(link.keys);
+    await expect(openWith(secret)).rejects.toThrow();
+    await expect(openWith(secret, wrong)).rejects.toThrow();
+    await expect(openWith(randomBytes(32), password)).rejects.toThrow();
+    const guess = await linkKeys(secret, wrong);
     expect(guess.linkToken).toBe(link.tokens.linkToken);
     expect(guess.accessToken).not.toBe(link.tokens.accessToken);
   });
 
   it('does not open under another share id', async () => {
     const [a, b] = await Promise.all([createLink(), createLink()]);
-    await expect(openLink(b.shareId, a.secret, a.sealedIdentity)).rejects.toThrow();
+    const { wrapKey } = await linkKeys(a.secret);
+    await expect(openLink(b.shareId, wrapKey, a.sealedIdentity)).rejects.toThrow();
+    expect(await openLink(a.shareId, wrapKey, a.sealedIdentity)).toEqual(a.keys);
   });
 
   it.each(['', '#', '#abc', '#!!!', `#${'A'.repeat(44)}`])(

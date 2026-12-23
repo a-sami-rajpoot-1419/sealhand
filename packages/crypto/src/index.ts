@@ -16,4 +16,5 @@ export {
 } from './file.ts';
 export { PASSWORD_PARAMS, type PasswordParams } from './kdf.ts';
 export * from './link.ts';
+export * from './password-file.ts';
 export * from './sign.ts';

@@ -50,6 +50,12 @@ The share's age key is sealed with the wrap key. The server stores SHA-256 hashe
   it.
 - It never has the secret, so it cannot test password guesses by itself.
 
+## Files locked with only a password
+
+For files that never leave the device, the output is a standard age file locked with a password
+(scrypt, age's default cost of 2^18). It holds the content only, not the name or type. Any age tool can
+open it.
+
 ## Accounts
 
 ```

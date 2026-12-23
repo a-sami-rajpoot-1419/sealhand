@@ -34,6 +34,7 @@ pnpm dev
 pnpm check        # lint, format, types, unit tests, build
 pnpm test:db      # permissions, quotas and races on a temporary Postgres
 pnpm test:stack   # whole journeys on the local stack
+pnpm test:e2e     # real browsers against the built site. First: pnpm --filter @sealhand/e2e exec playwright install
 ```
 
 `pnpm test:interop` checks our files against the official [age](https://github.com/FiloSottile/age) tool.

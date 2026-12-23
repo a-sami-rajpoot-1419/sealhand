@@ -1,9 +1,8 @@
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import type { TestProject } from 'vitest/node';
-import { setting } from './settings.ts';
+import { emailIsReady } from './mail.ts';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -36,6 +35,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
   for (let attempt = 0; attempt < 60; attempt++) {
     if (await isUp(url)) {
       await emailIsReady();
+      await cleanUp(`http://127.0.0.1:${PORT}`);
       project.provide('api', url);
       return stop;
     }
@@ -45,26 +45,18 @@ export default async function setup(project: TestProject): Promise<() => Promise
   throw new Error(`The Worker did not start:\n${output}`);
 }
 
+/** Runs the scheduled job, which nothing triggers locally. Without it, old tests fill the storage. */
+export async function cleanUp(origin: string): Promise<void> {
+  // Each run handles a small batch, to stay within the limits of the free plan.
+  for (let run = 0; run < 12; run++) {
+    const response = await fetch(`${origin}/cdn-cgi/local/scheduled`);
+    if (!response.ok) throw new Error(`The cleanup job failed: ${response.status}`);
+  }
+}
+
 async function isUp(url: string): Promise<boolean> {
   return fetch(`${url}/health`).then(
     (response) => response.ok,
     () => false,
   );
-}
-
-/** A freshly started Supabase sends its default email until it has loaded ours. */
-async function emailIsReady(): Promise<void> {
-  const inbox = new URL('/api/v1/messages', setting('MAILPIT_URL'));
-  const otp = new URL('/auth/v1/otp', setting('SUPABASE_URL'));
-  for (let attempt = 0; attempt < 30; attempt++) {
-    await fetch(otp, {
-      method: 'POST',
-      headers: { apikey: setting('SUPABASE_SECRET_KEY'), 'content-type': 'application/json' },
-      body: JSON.stringify({ email: `${randomUUID()}@ready.test`, create_user: true }),
-    });
-    const { messages } = (await (await fetch(inbox)).json()) as { messages: { Snippet: string }[] };
-    if (/\b\d{8}\b/.test(messages[0]?.Snippet ?? '')) return;
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  throw new Error('Supabase never sent an email with a code. Check supabase/templates');
 }

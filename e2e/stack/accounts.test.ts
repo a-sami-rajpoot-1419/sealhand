@@ -10,7 +10,8 @@ import {
 } from '@sealhand/crypto';
 import type { PasswordSettings, VaultResponse } from '@sealhand/shared';
 import { describe, expect, it } from 'vitest';
-import { accountRequest, emailedCode, newEmail, newPassword, signUp, Visitor } from './visitor.ts';
+import { emailedCode, newEmail } from './mail.ts';
+import { accountRequest, newPassword, signUp, Visitor } from './visitor.ts';
 
 const open = async (
   reply: VaultResponse,
