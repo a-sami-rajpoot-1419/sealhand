@@ -18,7 +18,8 @@
     "test": "pnpm -r --parallel test",
     "test:interop": "pnpm --filter @sealhand/crypto test:interop",
     "test:db": "scripts/with-database.sh pnpm -r --parallel test:db",
-    "test:stack": "pnpm --filter @sealhand/e2e test:stack"
+    "test:stack": "pnpm --filter @sealhand/e2e test:stack",
+    "test:e2e": "pnpm --filter @sealhand/web build && pnpm --filter @sealhand/e2e test:browser"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
