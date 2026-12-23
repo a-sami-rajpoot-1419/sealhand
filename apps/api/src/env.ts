@@ -4,6 +4,8 @@ const origin = z.url({ protocol: /^https?$/ }).refine((v) => new URL(v).origin =
   error: 'must be an origin with no path',
 });
 
+const LOCAL = new Set(['localhost', '127.0.0.1']);
+
 const schema = z
   .object({
     APP_ENV: z.enum(['development', 'staging', 'production']),
@@ -14,7 +16,17 @@ const schema = z
     HASH_KEY: z.string().min(32),
   })
   .superRefine((v, ctx) => {
-    if (v.APP_ENV === 'development') return;
+    if (v.APP_ENV === 'development') {
+      // Development drops the Secure cookie, so a live site must not start with this setting.
+      if (!LOCAL.has(new URL(v.APP_ORIGIN).hostname)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['APP_ENV'],
+          message: 'is development on a live site',
+        });
+      }
+      return;
+    }
     for (const name of ['APP_ORIGIN', 'SUPABASE_URL'] as const) {
       if (!v[name].startsWith('https://')) {
         ctx.addIssue({ code: 'custom', path: [name], message: 'must use https' });

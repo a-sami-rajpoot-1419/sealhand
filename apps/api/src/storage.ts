@@ -10,17 +10,27 @@ export interface BlobStore {
 export const partKey = (shareId: string, part: number): string => `${shareId}/${part}`;
 
 const BUCKET = 'ciphertext';
+/** For an answer to begin. A slow reader may take longer to receive the rest. */
+const ANSWER_MS = 15_000;
+/** For a whole part to arrive, which a slow sender needs minutes for. */
+const UPLOAD_MS = 10 * 60_000;
 
 export function supabaseStore(url: string, secretKey: string): BlobStore {
   const base = `${url}/storage/v1/object`;
   const headers = { apikey: secretKey, authorization: `Bearer ${secretKey}` };
 
-  async function request(path: string, init: RequestInit): Promise<Response> {
+  async function request(path: string, init: RequestInit, wait = ANSWER_MS): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort(new Error('storage did not answer in time'));
+    }, wait);
     let response: Response;
     try {
-      response = await fetch(`${base}/${path}`, init);
+      response = await fetch(`${base}/${path}`, { ...init, signal: controller.signal });
     } catch (cause) {
       throw new AppError('unavailable', { cause });
+    } finally {
+      clearTimeout(timer);
     }
     if (response.ok) return response;
     await response.body?.cancel();
@@ -31,11 +41,15 @@ export function supabaseStore(url: string, secretKey: string): BlobStore {
     async put(key, body, size) {
       // Fails the upload if the sender's byte count differs from the part it reserved.
       const exact = body.pipeThrough(new FixedLengthStream(size));
-      const response = await request(`${BUCKET}/${key}`, {
-        method: 'POST',
-        headers: { ...headers, 'content-type': 'application/octet-stream', 'x-upsert': 'true' },
-        body: exact,
-      });
+      const response = await request(
+        `${BUCKET}/${key}`,
+        {
+          method: 'POST',
+          headers: { ...headers, 'content-type': 'application/octet-stream', 'x-upsert': 'true' },
+          body: exact,
+        },
+        UPLOAD_MS,
+      );
       await response.body?.cancel();
     },
     async get(key) {

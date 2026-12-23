@@ -91,6 +91,7 @@ export const RATE_LIMITS = {
   'inbox.find': { max: 120, windowSeconds: 600 },
   'log.read': { max: 120, windowSeconds: 600 },
   'share.open': { max: 30, windowSeconds: 600 },
+  'share.report': { max: 10, windowSeconds: 3600 },
 } as const;
 
 export async function limit(

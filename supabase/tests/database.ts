@@ -48,9 +48,10 @@ export async function createDatabase(): Promise<TestDatabase> {
   const setup = postgres(new URL(`/${name}`, root).href, { max: 1, ...quiet });
   await setup.unsafe(`
     create schema auth;
-    create table auth.users (id uuid primary key);
+    create table auth.users (
+      id uuid primary key, created_at timestamptz default now(), updated_at timestamptz default now());
     grant usage on schema auth to migrator;
-    grant select, insert, delete, references on auth.users to migrator;`);
+    grant select, insert, update, delete, references on auth.users to migrator;`);
 
   const admin = postgres(urlFor('migrator'), { max: 4, ...quiet });
   const files = (await readdir(migrations)).filter((file) => file.endsWith('.sql')).sort();
@@ -62,6 +63,8 @@ export async function createDatabase(): Promise<TestDatabase> {
       await admin.begin((sql) => sql.unsafe(text));
     }
     await admin.unsafe(`alter role sealhand_api login password 'local-test-only'`);
+    // Outside Cloudflare nothing closes a finished request's connection, so the server does.
+    await admin.unsafe(`alter role sealhand_api set idle_session_timeout = '2s'`);
   });
 
   const api = postgres(urlFor('sealhand_api'), { max: 50, ...quiet });

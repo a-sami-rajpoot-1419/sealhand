@@ -12,7 +12,8 @@
   // The database id is not secret. It is filled in when the production database exists.
   "hyperdrive": [{ "binding": "DB", "id": "00000000000000000000000000000000" }],
   "triggers": { "crons": ["*/15 * * * *"] },
-  "observability": { "enabled": true },
+  // The platform's own line per request holds the visitor's address and the file's id. Ours do not.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "vars": {
     "APP_ENV": "development",
     "APP_ORIGIN": "http://localhost:5173",

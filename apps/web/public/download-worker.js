@@ -1,6 +1,8 @@
 // Turns pieces from the page into a normal browser download, so a large file goes straight to disk
-// instead of filling memory. It handles only /download/<id> addresses that the page has announced.
-const waiting = new Map();
+// instead of filling memory. A browser may restart this worker at any moment, so nothing is kept here
+// beforehand: when a /download/<id> address is opened, the page that made it is asked for the file.
+const ASK_MS = 10_000;
+const asked = new Map();
 const running = new Map();
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -8,18 +10,28 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 
 self.addEventListener('message', ({ data, ports }) => {
   if (data.cancel) {
-    waiting.delete(data.cancel);
     running.get(data.cancel)?.();
     return;
   }
   if (data.check) {
-    ports[0].postMessage(waiting.has(data.check) || running.has(data.check));
+    ports[0].postMessage(running.has(data.check));
     return;
   }
-  const [pieces, reply] = ports;
-  waiting.set(data.id, { pieces, name: data.name });
-  reply.postMessage('ready');
+  asked.get(data.give)?.({ pieces: ports[0], name: data.name });
 });
+
+/** Every open page is asked. Only the one that made this id answers, and only once. */
+async function askFor(id) {
+  const answer = new Promise((resolve) => {
+    asked.set(id, resolve);
+    setTimeout(() => resolve(null), ASK_MS);
+  });
+  const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const page of pages) page.postMessage({ wanted: id });
+  const download = await answer;
+  asked.delete(id);
+  return download;
+}
 
 // encodeURIComponent leaves these five, which are not allowed in this header.
 const encodeName = (name) =>
@@ -30,13 +42,12 @@ const encodeName = (name) =>
 
 self.addEventListener('fetch', (event) => {
   const id = /^\/download\/([\w-]+)$/.exec(new URL(event.request.url).pathname)?.[1];
-  if (!id) return;
-  const download = waiting.get(id);
-  waiting.delete(id);
-  if (!download) {
-    event.respondWith(new Response('This download has ended.', { status: 404 }));
-    return;
-  }
+  if (id) event.respondWith(respond(id));
+});
+
+async function respond(id) {
+  const download = await askFor(id);
+  if (!download) return new Response('This download has ended.', { status: 404 });
   const { pieces, name } = download;
   let settle = () => {};
   const body = new ReadableStream(
@@ -72,13 +83,11 @@ self.addEventListener('fetch', (event) => {
     },
     { highWaterMark: 1 },
   );
-  event.respondWith(
-    new Response(body, {
-      headers: {
-        'Content-Type': 'application/octet-stream',
-        'Content-Disposition': `attachment; filename*=UTF-8''${encodeName(name)}`,
-        'X-Content-Type-Options': 'nosniff',
-      },
-    }),
-  );
-});
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeName(name)}`,
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}

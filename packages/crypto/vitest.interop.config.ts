@@ -1,3 +1,4 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { include: ['interop/**/*.test.ts'] } });
+// Password hashing is slow on purpose, so a busy machine can need more than the default 5 seconds.
+export default defineConfig({ test: { include: ['interop/**/*.test.ts'], testTimeout: 30_000 } });

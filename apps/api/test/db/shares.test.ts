@@ -246,6 +246,42 @@ describe('when something is down', () => {
     expect((await put()).status).toBe(204);
   });
 
+  it('leaves nothing behind when a part arrives after its file was cleaned up', async () => {
+    const link = newLink();
+    const token = toBase64Url(randomBytes(32));
+    await call('POST', '/shares', { json: shareBody(link, token, 100) });
+    await fetch('https://storage.test/__hold');
+    const late = call('PUT', `/shares/${link.shareId}/parts/0`, {
+      body: new Uint8Array(100),
+      token,
+      headers: { 'content-length': '100' },
+    });
+    // Lets the upload pass its first check before the file is stopped.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await call('DELETE', `/shares/${link.shareId}`, { token });
+    await runCleanup(parseEnv(env));
+    await fetch('https://storage.test/__release');
+    expect((await late).status).toBe(404);
+    const keys = await (await fetch('https://storage.test/__keys')).json<string[]>();
+    expect(keys).not.toContain(`${link.shareId}/0`);
+  });
+
+  it('says to try again when the database has no connection left', async () => {
+    const sql = admin();
+    const [name] = await sql<{ name: string }[]>`select current_database() as name`;
+    await sql.unsafe(`alter database ${name?.name ?? ''} connection limit 0`);
+    try {
+      const link = newLink();
+      const { linkToken } = link.tokens;
+      const path = `/shares/${link.shareId}/peek`;
+      const response = await call('POST', path, { json: { linkToken } });
+      expect(response.status).toBe(503);
+      expect(await code(response)).toBe('unavailable');
+    } finally {
+      await sql.unsafe(`alter database ${name?.name ?? ''} connection limit -1`);
+    }
+  });
+
   it('reports a database outage without detail', async () => {
     const broken = { ...env, DB: { connectionString: 'postgres://u:hunter2@127.0.0.1:1/x' } };
     const ctx = createExecutionContext();
@@ -258,6 +294,28 @@ describe('when something is down', () => {
     const response = await app.request(`/api/shares/${id}/peek`, init, broken, ctx);
     expect(response.status).toBe(503);
     expect(await response.text()).not.toMatch(/hunter2|127\.0\.0\.1/);
+  });
+});
+
+describe('reports', () => {
+  it('are taken from people who hold the link, and only a few per network', async () => {
+    const { link } = await sendFile(10);
+    const path = `/shares/${link.shareId}/report`;
+    const { linkToken } = link.tokens;
+    const good = { linkToken, reason: 'malware', details: 'It ran a program.' };
+    expect((await call('POST', path, { json: good })).status).toBe(204);
+    expect((await call('POST', path, { json: { reason: 'malware' } })).status).toBe(401);
+    const guess = { ...good, linkToken: toBase64Url(randomBytes(32)) };
+    expect((await call('POST', path, { json: guess })).status).toBe(404);
+    for (const bad of [{ reason: 'boring' }, { details: 'x'.repeat(2001) }, { contact: 'me' }]) {
+      expect((await call('POST', path, { json: { ...good, ...bad } })).status).toBe(400);
+    }
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      statuses.push((await call('POST', path, { json: good, ip: '192.0.2.9' })).status);
+    }
+    expect(statuses.at(-2)).toBe(204);
+    expect(statuses.at(-1)).toBe(429);
   });
 });
 
@@ -279,5 +337,22 @@ describe('cleanup', () => {
     await clean();
     expect(await keys()).not.toContain(`${link.shareId}/0`);
     expect(await keys()).toContain(`${live.shareId}/0`);
+  });
+
+  it('keeps up with many small files in one run, and frees their space', async () => {
+    const used = async () =>
+      Number((await admin()`select bytes from app.usage where metric = 'storage'`)[0]?.bytes);
+    await clean();
+    const before = await used();
+    const sent = await Promise.all(Array.from({ length: 40 }, () => sendFile(10)));
+    await Promise.all(
+      sent.map(({ link, manageToken }) =>
+        call('DELETE', `/shares/${link.shareId}`, { token: manageToken }),
+      ),
+    );
+    await clean();
+    const left = await keys();
+    expect(sent.filter(({ link }) => left.includes(`${link.shareId}/0`))).toEqual([]);
+    expect(await used()).toBe(before);
   });
 });

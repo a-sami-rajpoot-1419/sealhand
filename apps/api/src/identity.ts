@@ -25,6 +25,10 @@ const REFUSED = new Set([
   'user_not_found',
 ]);
 
+/** Long enough to send an email. Without it, a stuck service would leave visitors waiting. */
+const TIMEOUT_MS = 10_000;
+const PASSWORD_ATTEMPTS = 3;
+
 export function supabaseIdentity(
   url: string,
   secretKey: string,
@@ -50,6 +54,7 @@ export function supabaseIdentity(
         method,
         headers,
         body: body === undefined ? null : JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (cause) {
       throw new AppError('unavailable', { cause });
@@ -88,7 +93,17 @@ export function supabaseIdentity(
       return userFrom(await request('POST', '/token?grant_type=password', body));
     },
     async setPassword(userId, authSecret) {
-      await mustSucceed('PUT', `/admin/users/${userId}`, { password: authSecret });
+      // By now the new keys are saved, so giving up here would leave a password that does not fit
+      // them. Repeating it is harmless.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await mustSucceed('PUT', `/admin/users/${userId}`, { password: authSecret });
+          return;
+        } catch (error) {
+          if (attempt === PASSWORD_ATTEMPTS) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** attempt));
+        }
+      }
     },
     async emailOf(userId) {
       return user.parse(await mustSucceed('GET', `/admin/users/${userId}`)).email;

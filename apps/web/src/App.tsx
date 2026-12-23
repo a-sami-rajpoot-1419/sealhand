@@ -51,6 +51,9 @@ function Layout() {
             <Link to="/without-sealhand" className="underline-offset-4 hover:underline">
               Open files without us
             </Link>
+            <Link to="/report" className="underline-offset-4 hover:underline">
+              Report a file
+            </Link>
             <a href="/#how-it-works" className="underline-offset-4 hover:underline">
               How it works
             </a>
@@ -81,6 +84,10 @@ const pages: RouteObject[] = [
     lazy: async () => ({
       Component: (await import('@/pages/without-sealhand')).WithoutSealhandPage,
     }),
+  },
+  {
+    path: 'report',
+    lazy: async () => ({ Component: (await import('@/pages/report')).ReportPage }),
   },
   { path: 'lock', lazy: async () => ({ Component: (await import('@/pages/local')).LocalPage }) },
   {

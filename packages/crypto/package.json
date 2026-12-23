@@ -19,5 +19,8 @@
     "age-encryption": "0.3.1",
     "hash-wasm": "4.12.0",
     "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "fast-check": "^4.11.0"
   }
 }

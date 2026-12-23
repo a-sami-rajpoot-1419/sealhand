@@ -33,6 +33,21 @@ import { endSession, requireSession, sessionUser, startSession } from '../sessio
 const DEFAULT_SETTINGS = { memory: 65536, iterations: 3 } as const;
 const PAGE = 50;
 
+/** Longer than Supabase Auth normally takes for either answer. */
+const EVEN_MS = 800;
+const EVEN_EMAIL_MS = 2000;
+
+/**
+ * Supabase Auth answers faster about an address it does not know, which would tell anyone whether a
+ * person has an account. An answer without a result therefore waits for a fixed moment.
+ */
+async function evenly<T>(ms: number, work: Promise<T>): Promise<T> {
+  const moment = new Promise((resolve) => setTimeout(resolve, ms));
+  const result = await work;
+  if (result === null || result === undefined) await moment;
+  return result;
+}
+
 interface VaultRow {
   account_ref: string;
   sealed_vault_key: Uint8Array;
@@ -123,7 +138,7 @@ export const accounts = new Hono<AppEnv>()
     const { sql } = services(c.get('config'));
     await limit(sql, await senderHash(c.req.raw, c.get('config').HASH_KEY), 'code.network');
     await limit(sql, await emailHash(c, email), 'code.address');
-    await identity(c).sendCode(email);
+    await evenly(EVEN_EMAIL_MS, identity(c).sendCode(email));
     return c.body(null, 204);
   })
 
@@ -131,7 +146,7 @@ export const accounts = new Hono<AppEnv>()
     const { email, code } = await readJson(c.req.raw, verifyCodeRequest);
     const { sql } = services(c.get('config'));
     await limitSignIn(c, sql, email);
-    const userId = await identity(c).verifyCode(email, code);
+    const userId = await evenly(EVEN_MS, identity(c).verifyCode(email, code));
     if (!userId) throw new AppError('invalid_code');
     const session = await startSession(c, sql, userId, 'verified');
     const reply = { hasAccount: await hasAccount(sql, session) };
@@ -192,7 +207,7 @@ export const accounts = new Hono<AppEnv>()
     const { email, authSecret } = await readJson(c.req.raw, signInRequest);
     const { sql } = services(c.get('config'));
     await limitSignIn(c, sql, email);
-    const userId = await identity(c).checkPassword(email, authSecret);
+    const userId = await evenly(EVEN_MS, identity(c).checkPassword(email, authSecret));
     if (!userId) throw new AppError('invalid_credentials');
     const session = await startSession(c, sql, userId, 'full');
     const [row] = await call(() => sql<VaultRow[]>`select * from api.get_vault(${session})`);

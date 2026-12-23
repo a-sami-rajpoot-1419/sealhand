@@ -88,3 +88,60 @@ test('a download that takes a while is saved whole', async ({ page }, testInfo) 
   // The format adds 16 bytes to every 64 KB, and a header.
   expect(saved.size).toBeGreaterThan(size + (size / 65_536) * 16);
 });
+
+test('a download survives its helper being restarted just before it starts', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test stop the helper');
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('ServiceWorker.enable');
+  let stops = 0;
+  await page.exposeFunction('stopHelper', async () => {
+    await devtools.send('ServiceWorker.stopAllWorkers');
+    stops++;
+  });
+  await page.addInitScript(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its element below
+    const append = Element.prototype.append;
+    Element.prototype.append = function (...nodes) {
+      if (!(nodes[0] instanceof HTMLIFrameElement)) {
+        append.apply(this, nodes);
+        return;
+      }
+      const { stopHelper } = window as unknown as { stopHelper: () => Promise<void> };
+      void stopHelper().then(() => {
+        append.apply(this, nodes);
+      });
+    };
+  });
+  await page.goto('/lock');
+  await chooseFile(page, { ...textFile('data.bin', ''), buffer: randomBytes(3_000_000) });
+  await page.getByLabel('Password', { exact: true }).fill('plum kettle river');
+  const [locked] = await Promise.all([
+    page.waitForEvent('download', { timeout: 20_000 }),
+    page.getByRole('button', { name: 'Lock and save' }).click(),
+  ]);
+  expect((await contentOf(locked)).length).toBeGreaterThan(3_000_000);
+  expect(stops).toBe(1);
+});
+
+test('a new step has focus from the moment it appears', async ({ page }) => {
+  await page.goto('/lock');
+  await chooseFile(page, textFile('notes.txt', 'hello'));
+  await page.getByLabel('Password', { exact: true }).fill('plum kettle river');
+  // Later than this, it could take focus away from someone who is already typing.
+  const focused = page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        new MutationObserver(() => {
+          const heading = document.querySelector('h2');
+          if (heading?.textContent === 'Locked and saved') {
+            resolve(document.activeElement === heading);
+          }
+        }).observe(document.body, { childList: true, subtree: true });
+      }),
+  );
+  await page.getByRole('button', { name: 'Lock and save' }).click();
+  expect(await focused).toBe(true);
+});

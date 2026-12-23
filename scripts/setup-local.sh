@@ -31,4 +31,7 @@ SUPABASE_URL=$(value API_URL)
 SUPABASE_SECRET_KEY=$secret
 MAILPIT_URL=$(value MAILPIT_URL)
 EOF
-echo "Wrote $env_file and e2e/.env"
+cat >supabase/.env <<EOF
+ADMIN_DATABASE_URL=$db_url
+EOF
+echo "Wrote $env_file, e2e/.env and supabase/.env"

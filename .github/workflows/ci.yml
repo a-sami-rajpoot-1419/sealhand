@@ -85,6 +85,29 @@ jobs:
       - run: pnpm --filter @sealhand/e2e exec playwright install --with-deps ${{ matrix.engine }}
       - run: pnpm test:e2e --project=${{ matrix.engine }} --project=${{ matrix.engine }}-phone
 
+  reproducible:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false, path: first }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false, path: second/elsewhere }
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with: { package_json_file: first/package.json }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 24 }
+      - name: Build twice, in two places
+        run: |
+          (cd first && pnpm install --frozen-lockfile && pnpm --filter @sealhand/web build)
+          (cd first && pnpm --silent site:hashes) > "$RUNNER_TEMP/first.txt"
+          (cd second/elsewhere && pnpm install --frozen-lockfile && pnpm --filter @sealhand/web build)
+          (cd second/elsewhere && pnpm --silent site:hashes) > "$RUNNER_TEMP/second.txt"
+      - name: Compare, and publish the hashes in the log
+        run: |
+          diff "$RUNNER_TEMP/first.txt" "$RUNNER_TEMP/second.txt"
+          cat "$RUNNER_TEMP/first.txt"
+
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10

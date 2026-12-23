@@ -6,7 +6,7 @@ set -euo pipefail
 if [[ -z "${TEST_DATABASE_URL:-}" ]]; then
   container=$(docker run -d --rm --tmpfs /var/lib/postgresql/data \
     -e POSTGRES_USER=supabase_admin -e POSTGRES_HOST_AUTH_METHOD=trust \
-    -p 127.0.0.1::5432 postgres:17-alpine)
+    -p 127.0.0.1::5432 postgres:17-alpine -c max_connections=300)
   trap 'docker stop -t 0 "$container" >/dev/null' EXIT
   address=$(docker port "$container" 5432/tcp)
   for _ in $(seq 60); do

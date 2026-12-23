@@ -11,6 +11,7 @@ import {
   peekShareRequest,
   type PeekShareResponse,
   receiptClaims,
+  reportRequest,
   shareId,
   token,
 } from '@sealhand/shared';
@@ -21,8 +22,9 @@ import { decode, encode } from '../base64.ts';
 import { call } from '../db.ts';
 import { bearer, limit, parse, readJson, senderHash } from '../guard.ts';
 import { hashToken, signatureMatches } from '../hash.ts';
+import { log } from '../log.ts';
 import { services } from '../services.ts';
-import { optionalSession } from '../session.ts';
+import { optionalSession, requireSession } from '../session.ts';
 import { partKey } from '../storage.ts';
 
 interface PeekRow {
@@ -109,7 +111,16 @@ export const shares = new Hono<AppEnv>()
       throw new AppError('bad_request');
     }
     await blobs.put(partKey(id, part), body, row.size);
-    await call(() => sql`select api.record_part(${id}, ${manage}, ${part}, ${row.size})`);
+    try {
+      await call(() => sql`select api.record_part(${id}, ${manage}, ${part}, ${row.size})`);
+    } catch (error) {
+      // The file may have been stopped and cleaned up while this part was still arriving.
+      const [file] = await call(
+        () => sql<{ kept: boolean }[]>`select api.keeps_parts(${id}) as kept`,
+      );
+      if (file?.kept === false) await blobs.delete([partKey(id, part)]);
+      throw error;
+    }
     return c.body(null, 204);
   })
 
@@ -182,10 +193,15 @@ export const shares = new Hono<AppEnv>()
   .get('/:id/parts/:part', async (c) => {
     const id = parse(shareId, c.req.param('id'));
     const part = parse(partNumber, c.req.param('part'));
-    const grant = await hashToken(bearer(c.req.header('authorization'), token));
-    const { sql, blobs } = services(c.get('config'));
+    const config = c.get('config');
+    const [grant, reader] = await Promise.all([
+      hashToken(bearer(c.req.header('authorization'), token)),
+      senderHash(c.req.raw, config.HASH_KEY),
+    ]);
+    const { sql, blobs } = services(config);
     const [row] = await call(
-      () => sql<{ size: number }[]>`select api.use_grant(${id}, ${grant}, ${part}) as size`,
+      () => sql<{ size: number }[]>`
+        select api.use_grant(${id}, ${grant}, ${part}, ${reader}) as size`,
     );
     if (!row) throw new AppError('not_found');
     return new Response(await blobs.get(partKey(id, part)), {
@@ -214,6 +230,26 @@ export const shares = new Hono<AppEnv>()
       throw new AppError('bad_request');
     }
     await call(() => sql`select api.record_receipt(${id}, ${grant}, ${payload}, ${signature})`);
+    return c.body(null, 204);
+  })
+
+  .post('/:id/report', async (c) => {
+    const config = c.get('config');
+    const id = parse(shareId, c.req.param('id'));
+    const { linkToken, reason, details, contact } = await readJson(c.req.raw, reportRequest);
+    const [reporter, link] = await Promise.all([
+      senderHash(c.req.raw, config.HASH_KEY),
+      linkToken === undefined ? null : hashToken(linkToken),
+    ]);
+    // Without the link, the file must be in the reporter's own inbox.
+    const session = link ? null : await requireSession(c);
+    const { sql } = services(config);
+    await limit(sql, reporter, 'share.report');
+    await call(
+      () => sql`select api.report_share(${id}, ${link}, ${session}, ${reporter}, ${reason},
+        ${details ?? null}, ${contact ?? null})`,
+    );
+    log('warn', 'abuse_reported', { reason });
     return c.body(null, 204);
   })
 
