@@ -7,17 +7,19 @@ import { SITE } from '@/content/site';
 
 const { samples, memory, machine, versions } = published;
 
-const METHODS: Record<string, { name: string; note: string }> = {
-  sealhand: { name: 'Sealhand', note: 'in Chromium' },
-  hat: { name: 'hat.sh', note: 'in Chromium' },
-  webcrypto: { name: 'Built-in AES', note: 'in Chromium, not a file format' },
+const METHODS: Record<string, { name: string; note?: string }> = {
+  sealhand: { name: 'Sealhand' },
+  hat: { name: 'hat.sh' },
+  webcrypto: { name: 'Built-in AES', note: 'not a file format' },
   age: { name: 'age', note: 'program on the computer' },
 };
-const ENGINES: Record<string, string> = {
+const ENGINES = {
   chromium: 'Chromium',
   firefox: 'Firefox',
   webkit: 'WebKit, the engine of Safari',
 };
+type Engine = keyof typeof ENGINES;
+const isEngine = (name: string): name is Engine => name in ENGINES;
 
 const day = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
 const seconds = (ms: number): string =>
@@ -30,10 +32,10 @@ interface Row {
   ms: readonly number[];
 }
 
-const rowsFor = (operation: string, megabytes: number): Row[] =>
+const rowsFor = (operation: string, megabytes: number, browser: Engine = 'chromium'): Row[] =>
   samples
     .filter((s) => s.operation === operation && s.megabytes === megabytes)
-    .filter(({ engine }) => engine === 'chromium' || engine === 'native')
+    .filter(({ engine }) => engine === browser || engine === 'native')
     .map(({ method, ms }) => ({ key: method, name: method, ...METHODS[method], ms }))
     .sort((a, b) => percentile(a.ms, 0.5) - percentile(b.ms, 0.5));
 
@@ -90,9 +92,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function BenchmarksPage() {
-  const engines = samples
-    .filter((s) => s.method === 'sealhand' && s.operation === 'encrypt' && s.megabytes === 50)
-    .map(({ engine, ms }) => ({ key: engine, name: ENGINES[engine] ?? engine, ms }));
   const passwords = samples
     .filter((s) => s.operation === 'password' && s.engine === 'chromium')
     .map(({ method, ms }) => ({
@@ -116,7 +115,7 @@ export function BenchmarksPage() {
         </div>
 
         <Section title="Sealing and opening 50 MB">
-          <p>The largest file you can send. Shorter is better.</p>
+          <p>The largest file you can send, in Chromium. Shorter is better.</p>
           <Times caption="Seal" rows={rowsFor('encrypt', 50)} />
           <Times caption="Open" rows={rowsFor('decrypt', 50)} />
           <p className="text-sm text-muted-foreground">
@@ -125,17 +124,20 @@ export function BenchmarksPage() {
           </p>
         </Section>
 
-        <Section title="Locking 250 MB on your own device">
+        <Section title="In other browsers">
+          <p>The same 50 MB. In the engine of Safari, hat.sh seals it faster than we do.</p>
+          <Times caption={`Seal in ${ENGINES.firefox}`} rows={rowsFor('encrypt', 50, 'firefox')} />
+          <Times caption={`Seal in ${ENGINES.webkit}`} rows={rowsFor('encrypt', 50, 'webkit')} />
+        </Section>
+
+        <Section title="Locking large files on your own device">
           <p>
             With large files the password step hardly counts, and hat.sh is clearly faster than we
             are. We use the open age format so that you can open files without us, and pay for it
-            here.
+            here. These times are from Chromium.
           </p>
-          <Times caption="Lock" rows={rowsFor('encrypt', 250)} />
-        </Section>
-
-        <Section title="In other browsers">
-          <Times caption="Seal 50 MB with Sealhand" rows={engines} />
+          <Times caption="Lock 250 MB" rows={rowsFor('encrypt', 250)} />
+          <Times caption="Lock 1 GB" rows={rowsFor('encrypt', 1000)} />
         </Section>
 
         <Section title="Preparing a password">
@@ -156,7 +158,7 @@ export function BenchmarksPage() {
                 <li key={method + engine} className="flex justify-between gap-4 border-t pt-2">
                   <span>
                     {METHODS[method]?.name}
-                    {ENGINES[engine] && ` in ${ENGINES[engine]}`}
+                    {isEngine(engine) && ` in ${ENGINES[engine]}`}
                   </span>
                   <span className="font-semibold whitespace-nowrap tabular-nums">
                     {Math.round(percentile(peakBytes, 0.5) / 1e6)} MB
@@ -173,10 +175,9 @@ export function BenchmarksPage() {
               {machine.memoryGiB} GB of memory, {machine.system}. Yours will differ.
             </li>
             <li>
-              Times are the middle of 20 runs, or 7 runs for 250 MB. Each run starts fresh, like a
-              first visit, and the methods take turns.
+              Times are the middle of 20 runs, or 7 for 250 MB and 3 for 1 GB. Each run starts
+              fresh, like a first visit.
             </li>
-            {published.note && <li>{published.note}</li>}
             <li>
               Chromium {versions.chromium}, Firefox {versions.firefox}, WebKit {versions.webkit},
               age {versions.age}, hat.sh at commit {versions.hat}.

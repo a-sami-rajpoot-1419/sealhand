@@ -69,7 +69,7 @@ pnpm bench:full   # all browsers and sizes. Needs AGE_BIN, and writes the result
 - **Built-in AES-GCM:** the browser's own encryption in 1 MiB pieces. It is no file format, and shows what a browser could reach.
 - **age program:** the official tool with the same keys and the same files as Sealhand, outside the browser. Includes starting the program.
 
-Each run uses a new worker, so nothing is warmed up. Methods take turns. Files hold random bytes and are read from disk. The result is thrown away, so neither saving nor the network counts. "95% within" is the nearest measured run, which is the slowest one when there are fewer than 20.
+Each run uses a new worker, so nothing is warmed up. Methods take turns, except at 1 GB, where each has its runs in a row while its memory is watched. Files hold random bytes and are read from disk. The result is thrown away, so neither saving nor the network counts. "95% within" is the nearest measured run, which is the slowest one when there are fewer than 20.
 
 ## Seal
 
