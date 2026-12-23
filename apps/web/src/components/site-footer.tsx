@@ -55,7 +55,7 @@ export function SiteFooter() {
           ))}
         </nav>
         <p className="mt-10 text-sm text-deep-muted">
-          Sealhand is in development and has not been audited by an outside party yet. The{' '}
+          Sealhand is free, and no outside party has audited it yet. The{' '}
           <a href={SITE.source} rel="noreferrer" className="underline underline-offset-4">
             source code
           </a>{' '}

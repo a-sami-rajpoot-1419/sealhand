@@ -2,7 +2,6 @@
 
 Not promises, and in no fixed order. Nothing here is built.
 
-- **Before the first release:** tests on a staging site.
 - **Before charging money:** legal texts read by a lawyer.
 - **Own domain and email address,** so that messages do not land in spam.
 - **Larger files,** which needs paid storage and writing to disk while downloading.

@@ -1,6 +1,7 @@
 # Running Sealhand
 
-**Nothing is live yet.** Steps marked "not tried" need the real accounts and have only been prepared.
+The live site is <https://sealhand.abdulsamibinanwar.workers.dev>. **A change that reaches `main` goes online by
+itself** once every check has passed.
 
 ## Keys for a live site
 
@@ -31,29 +32,39 @@ values, and later says what is missing or looks wrong. It never shows a value or
 - Keep a copy in a password manager. `HASH_KEY` is made on your computer and exists nowhere else.
 - Do not paste values into chats, issues or commands, which are kept in histories.
 
-## Setting up a live site (not tried)
+## Setting up a live site
 
-You need the keys above and a Cloudflare account.
+You need the keys above, and a Cloudflare account with a `workers.dev` name.
 
-1. **Placeholders.** Fill in `apps/web/src/content/site.ts`. `pnpm release:check` lists what is missing.
-2. **Database.** Link the Supabase CLI to the project and run `supabase db push`. Then give the restricted
-   login the `API_DATABASE_PASSWORD` from `.env.production`.
-3. **Supabase settings** must match `supabase/config.toml`: data API off, codes of 8 digits that last 15
-   minutes, a minimum password length of 32, and the email texts in `supabase/templates`. The exception is `max_frequency`: one second is for tests, so keep Supabase's default of a minute. Set Brevo there too
-   (`smtp-relay.brevo.com`, port 587) and raise the limit for emails, which starts at a few per hour.
-4. **Database connection.** Create a Hyperdrive configuration with the `sealhand_api` login and **caching
-   switched off**, since the rules must see the latest data. Put its id in `apps/api/wrangler.jsonc`.
-5. **Settings.** `APP_ENV`, `APP_ORIGIN` and `SUPABASE_URL` in `wrangler.jsonc`. The Worker refuses to start with
-   development settings on a live address.
-6. **Secrets.** `wrangler secret put SUPABASE_SECRET_KEY` and `wrangler secret put HASH_KEY`. Keep a copy of
-   `HASH_KEY` offline: **without it, nobody can sign in again**, even with a complete backup.
-7. **Deploy.** `pnpm check && pnpm --filter @sealhand/api exec wrangler deploy`, then
-   `pnpm site:check https://the-address`.
+1. **Names.** Set the address and the operator in `apps/web/src/content/site.ts`, and the address in
+   `apps/api/wrangler.jsonc` and `supabase/live.ts`. `pnpm release:check` lists what is missing.
+2. **Database.** `supabase db push --remote=<project reference>`, with `SUPABASE_ACCESS_TOKEN` and
+   `SUPABASE_DB_PASSWORD` in the environment. Try it with `--dry-run` first.
+3. **Everything else.** `pnpm --filter @sealhand/api exec wrangler login`, then `pnpm live:setup`. It changes:
+   - Supabase: the email service and text, codes of 15 minutes, limits per visitor, encrypted connections
+     only, and the public data API off;
+   - the database password of the restricted `sealhand_api` login;
+   - Cloudflare: a Hyperdrive connection that checks the database's certificate and never caches, and the
+     Worker's secrets.
+4. Put the id it prints into `apps/api/wrangler.jsonc`.
+5. **GitHub.** Under **Settings > Environments > production**, limited to the branch `main`:
+   - secret `CLOUDFLARE_API_TOKEN`: an account API token with the **Editor** role for this one Worker;
+   - secret `ADMIN_DATABASE_URL`: the same as in `.env.production`, to apply migrations;
+   - variable `CLOUDFLARE_ACCOUNT_ID`.
+6. Delete the Supabase access token. Only this set-up needs it.
+
+Keep a copy of `HASH_KEY` offline: **without it, nobody can sign in again**, even with a complete backup.
 
 ## Updating
 
-Database first, then the Worker. Migrations only add, so the running version keeps working in between. To go
-back, use `wrangler rollback`. The database stays as it is.
+Merge into `main`. The last job in [ci.yml](../.github/workflows/ci.yml) waits for all checks, then:
+
+1. applies new migrations. They only add, so the version that is online keeps working;
+2. puts the site and the API online together;
+3. checks pages, API, database and refusals, and that every file served matches the source;
+4. goes back to the version before if any of that fails. The database stays as it is.
+
+By hand: `pnpm --filter @sealhand/api exec wrangler rollback --env production`.
 
 ## Backups
 
@@ -83,13 +94,13 @@ has not been tried.
 The Worker runs a job every 15 minutes. It deletes expired files, forgets unfinished sign-ups, clears old
 counters and publishes a checkpoint of the receipt log.
 
-| Look at                             | Why                                              |
-| ----------------------------------- | ------------------------------------------------ |
-| `pnpm moderate reports`, every day  | Nobody is notified of a report                   |
-| `cleanup_failed` in the log         | Files are not being deleted                      |
-| `request_failed`, `unhandled_error` | Something is broken. The log has the request id  |
-| Storage and traffic in Supabase     | New files stop when the shared budget is used up |
-| `GET /api/health` from outside      | Shows that the Worker runs, not the database     |
+| Look at                                 | Why                                                  |
+| --------------------------------------- | ---------------------------------------------------- |
+| `pnpm live:moderate reports`, every day | Nobody is notified of a report                       |
+| `cleanup_failed` in the log             | Files are not being deleted                          |
+| `request_failed`, `unhandled_error`     | Something is broken. The log has the request id      |
+| Storage and traffic in Supabase         | New files stop when the shared budget is used up     |
+| The **Watch** workflow on GitHub        | Asks the site every hour, and emails you if it fails |
 
 ## When something is wrong
 

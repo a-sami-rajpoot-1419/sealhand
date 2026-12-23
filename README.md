@@ -4,7 +4,8 @@ Send files and payment details that only the right person can open, and prove th
 
 Encryption happens in the browser. The server stores ciphertext and never receives a file key.
 
-**Status: in development.** Nothing here is deployed or externally audited yet.
+**Live at [sealhand.abdulsamibinanwar.workers.dev](https://sealhand.abdulsamibinanwar.workers.dev).** It has not
+been audited by an outside party yet.
 
 ## What it does
 

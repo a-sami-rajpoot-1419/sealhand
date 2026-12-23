@@ -9,23 +9,25 @@ listed under [Accepted](#accepted).
 
 ## Found and fixed
 
-| Severity | Finding                                                                                                                           | Fix                                                                                                                                         | Checked by                           |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| High     | One link could be downloaded without limit for 30 minutes, which could use up everyone's monthly traffic.                         | Each opening gets five copies plus 20 MB, each network 500 MB a day.                                                                        | `supabase/tests/hardening.test.ts`   |
-| Medium   | A wrong password was refused in 31 ms for an unknown address and in 105 ms for a member, so anyone could test who has an account. | Failed sign-ins and codes are answered at a fixed moment.                                                                                   | `e2e/stack/protection.test.ts`       |
-| Medium   | A part that finished uploading after its file was cleaned up stayed in storage for ever, counted nowhere.                         | The part is deleted when its file is gone.                                                                                                  | `apps/api/test/db/shares.test.ts`    |
-| Medium   | Sends without an account could fill all of the shared storage and stop people who have one.                                       | They share 600 MB of the 900 MB.                                                                                                            | `supabase/tests/hardening.test.ts`   |
-| Medium   | Cleanup freed 15 files per run, fewer than one sender with several networks could create.                                         | 90 per run, in one storage request.                                                                                                         | `apps/api/test/db/shares.test.ts`    |
-| Medium   | The site had no content policy, so one injected script could have read keys.                                                      | Only our own files run or are contacted. The one inline script, which sets the colours, is allowed by its hash. No frames from other sites. | `e2e/browser/protection.spec.ts`     |
-| Medium   | The host's automatic log line per request would have held visitors' addresses and file ids.                                       | That line is switched off. Our own logs hold neither.                                                                                       | Configuration only, until it is live |
-| Medium   | Harmful files could not be reported or removed, and their senders not blocked.                                                    | Report form, moderation command and blocks.                                                                                                 | `hardening.test.ts`, browser tests   |
-| Low      | Asking for a code stored any address that was typed in, for ever.                                                                 | Addresses that never became accounts are deleted after a day.                                                                               | `supabase/tests/hardening.test.ts`   |
-| Low      | Text that no bytes encode to crashed a request, or was reported as an outage and tried again.                                     | Refused as a bad request.                                                                                                                   | `apps/api/test/db/fuzz.test.ts`      |
-| Low      | A database without free connections was reported as our mistake, so browsers did not try again.                                   | Reported as temporary.                                                                                                                      | `apps/api/test/db/shares.test.ts`    |
-| Low      | Storage or sign-in that never answered left visitors waiting without end.                                                         | Time limits on the server and in the browser.                                                                                               | `outages.test.ts`, browser tests     |
-| Low      | If saving a new password failed half way, only the recovery key could open the account.                                           | The second half is tried three times. A longer outage still needs the recovery key.                                                         | `apps/api/test/unit/outages.test.ts` |
-| Low      | A browser that restarted the download helper at the wrong moment ended the download.                                              | The helper asks for the file when it is needed.                                                                                             | `e2e/browser/local.spec.ts`          |
-| Low      | A live site started with development settings would have used a weaker cookie.                                                    | It refuses to start.                                                                                                                        | `apps/api/test/unit/app.test.ts`     |
+| Severity | Finding                                                                                                                           | Fix                                                                                                                                         | Checked by                              |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| High     | One link could be downloaded without limit for 30 minutes, which could use up everyone's monthly traffic.                         | Each opening gets five copies plus 20 MB, each network 500 MB a day.                                                                        | `supabase/tests/hardening.test.ts`      |
+| Medium   | A wrong password was refused in 31 ms for an unknown address and in 105 ms for a member, so anyone could test who has an account. | Failed sign-ins and codes are answered at a fixed moment.                                                                                   | `e2e/stack/protection.test.ts`          |
+| Medium   | A part that finished uploading after its file was cleaned up stayed in storage for ever, counted nowhere.                         | The part is deleted when its file is gone.                                                                                                  | `apps/api/test/db/shares.test.ts`       |
+| Medium   | Sends without an account could fill all of the shared storage and stop people who have one.                                       | They share 600 MB of the 900 MB.                                                                                                            | `supabase/tests/hardening.test.ts`      |
+| Medium   | Cleanup freed 15 files per run, fewer than one sender with several networks could create.                                         | 90 per run, in one storage request.                                                                                                         | `apps/api/test/db/shares.test.ts`       |
+| Medium   | The site had no content policy, so one injected script could have read keys.                                                      | Only our own files run or are contacted. The one inline script, which sets the colours, is allowed by its hash. No frames from other sites. | `e2e/browser/protection.spec.ts`        |
+| Medium   | The host's automatic log line per request would have held visitors' addresses and file ids.                                       | That line is switched off. Our own logs hold neither.                                                                                       | Configuration only, until it is live    |
+| Medium   | Harmful files could not be reported or removed, and their senders not blocked.                                                    | Report form, moderation command and blocks.                                                                                                 | `hardening.test.ts`, browser tests      |
+| Low      | Asking for a code stored any address that was typed in, for ever.                                                                 | Addresses that never became accounts are deleted after a day.                                                                               | `supabase/tests/hardening.test.ts`      |
+| Low      | Text that no bytes encode to crashed a request, or was reported as an outage and tried again.                                     | Refused as a bad request.                                                                                                                   | `apps/api/test/db/fuzz.test.ts`         |
+| Low      | A database without free connections was reported as our mistake, so browsers did not try again.                                   | Reported as temporary.                                                                                                                      | `apps/api/test/db/shares.test.ts`       |
+| Low      | Storage or sign-in that never answered left visitors waiting without end.                                                         | Time limits on the server and in the browser.                                                                                               | `outages.test.ts`, browser tests        |
+| Low      | If saving a new password failed half way, only the recovery key could open the account.                                           | The second half is tried three times. A longer outage still needs the recovery key.                                                         | `apps/api/test/unit/outages.test.ts`    |
+| Low      | A browser that restarted the download helper at the wrong moment ended the download.                                              | The helper asks for the file when it is needed.                                                                                             | `e2e/browser/local.spec.ts`             |
+| Low      | A live site started with development settings would have used a weaker cookie.                                                    | It refuses to start.                                                                                                                        | `apps/api/test/unit/app.test.ts`        |
+| Medium   | All visitors would have shared Supabase's sign-in limits, so one person could have stopped everybody from signing in.             | Each visitor's address is passed on, and Supabase is told to use it.                                                                        | Setting read back from the live project |
+| Medium   | A second change on `main` would have stopped a deployment, perhaps in the middle of a database update.                            | Runs on `main` are never cancelled.                                                                                                         | Configuration only                      |
 
 ## Looked at, nothing found
 
@@ -53,8 +55,10 @@ listed under [Accepted](#accepted).
 | Limit    | We cannot scan sealed files. Reports are judged by what people write.                                                         | The point of the product is that we cannot look inside.                                                                    |
 | Limit    | A hacked server could send altered code that steals keys.                                                                     | Published hashes let anyone check the site, and saved files open without us. Neither protects a person who does not check. |
 
-Not checked yet, because it needs the live site: processing time on Cloudflare, the encrypted connection
-to the hosted database, and what the host really logs.
+On the hosted database, checked on 23 December 2026: all 18 tables refuse the Worker's own login, connections
+without encryption are refused, and the public data API is off. Cloudflare checks the database's certificate.
+
+Not checked yet: processing time on Cloudflare, and what the host really logs.
 
 ## Handling reports
 
@@ -62,18 +66,17 @@ Reports arrive in the database and in the log as `abuse_reported`. **Nobody is n
 has to look regularly:
 
 ```bash
-pnpm moderate reports
-pnpm moderate takedown <link or id>
-pnpm moderate dismiss <link or id>
-pnpm moderate blocks
+pnpm live:moderate reports
+pnpm live:moderate takedown <link or id>
+pnpm live:moderate dismiss <link or id>
+pnpm live:moderate blocks
 ```
 
 A takedown stops the file at once and blocks its sender for 7 days, then 30 days. From the third time an
 account is blocked for a year. Networks are never blocked for more than 30 days, because addresses move on
 to other people. Blocks are stored as keyed hashes. Reports are deleted after 180 days.
 
-There is no admin page. The command needs the database administrator's address in `supabase/.env`, on the
-operator's own computer.
+There is no admin page. The command needs `.env.production`, on the operator's own computer.
 
 ## Checking a live site
 
@@ -81,5 +84,5 @@ The same source always builds the same files:
 
 ```bash
 pnpm install && pnpm build
-pnpm site:check https://the-site.example
+pnpm site:check https://sealhand.abdulsamibinanwar.workers.dev
 ```
