@@ -6,6 +6,8 @@
 4. Write commit messages as `type(area): what it does`, such as `fix(web): keep the chosen file`.
 5. Open a pull request. The same checks run there, plus three browser engines.
 
+What you contribute is under the [Apache License 2.0](LICENSE), like the rest.
+
 ## Rules that keep it safe
 
 - No own cryptography. Use the functions in `packages/crypto`, and update

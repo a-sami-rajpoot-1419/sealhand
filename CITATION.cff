@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: If you use Sealhand or its benchmark data, please cite it as below.
+type: software
+title: 'Sealhand: zero-knowledge file sharing with post-quantum encryption in the browser'
+authors:
+  - given-names: Abdul
+    family-names: Sami
+version: 0.1.0
+license: Apache-2.0
+repository-code: https://github.com/a-sami-rajpoot-1419/sealhand
+url: https://sealhand.abdulsamibinanwar.workers.dev
+keywords:
+  - post-quantum cryptography
+  - file encryption
+  - zero-knowledge
+  - age
+  - browser performance
+  - benchmark
