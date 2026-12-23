@@ -7,6 +7,7 @@ import {
   encryptFile,
   generateKeyPair,
   type KeyPair,
+  readFile,
 } from '../src/index.ts';
 import { bigRandom, collect, streamOf } from './helpers.ts';
 
@@ -135,5 +136,29 @@ describe('damaged or hostile files', () => {
     const file = await encryptFile(broken, info, keys.recipient);
     await expect(collect(file.stream)).rejects.toThrow();
     await expect(file.metadata).rejects.toThrow();
+  });
+});
+
+describe('readFile', () => {
+  it('gives every byte once, at every edge of a piece', async () => {
+    const piece = 1024 * 1024;
+    for (const size of [0, 1, piece - 1, piece, piece + 1, 2 * piece]) {
+      const bytes = bigRandom(size);
+      const seen: number[] = [];
+      const read = await collect(readFile(new Blob([bytes]), (total) => seen.push(total)));
+      expect(Buffer.from(read).equals(Buffer.from(bytes)), `${size} bytes`).toBe(true);
+      expect(seen.at(-1)).toBe(size);
+    }
+  });
+
+  it('reads nothing before it is asked to', async () => {
+    let read = 0;
+    const file = new Blob([bigRandom(5 * 1024 * 1024)]);
+    const reader = readFile(file, (total) => (read = total)).getReader();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(read).toBe(0);
+    await reader.read();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(read).toBe(1024 * 1024);
   });
 });
