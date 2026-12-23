@@ -1,5 +1,7 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { passwordProblem } from '@/features/account/password-rules';
+import { WorkerError } from './crypto-client';
+import { explain } from './explain';
 import { safeFileName } from './file-name';
 import { formatDeadline, formatSize } from './format';
 import { BRAND_SEED, drawSeal } from './seal';
@@ -50,4 +52,15 @@ it.each([
   ['copper lantern orbit', true],
 ])('judges the password %j', (password, accepted) => {
   expect(passwordProblem(password, 'samira.k@example.com') === null).toBe(accepted);
+});
+
+it('blames the connection when code cannot be loaded offline, but not a wrong password', () => {
+  vi.stubGlobal('navigator', { onLine: false });
+  try {
+    expect(explain(new WorkerError('worker'))).toMatch(/^You are offline/);
+    expect(explain(new TypeError('Failed to fetch module'))).toMatch(/^You are offline/);
+    expect(explain(new WorkerError('wrong_key'))).toMatch(/password/);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

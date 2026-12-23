@@ -1,12 +1,15 @@
 # Local stack. The hosted project must match the [auth] and [api] sections: see docs/operations.md
 project_id = "sealhand"
+# The ports are below 32768, where Linux starts handing them to outgoing connections. Above that, one
+# may be taken before the stack starts.
 
 # The browser never talks to Supabase, and the Worker uses SQL functions, not this API.
 [api]
 enabled = false
+port = 24321
 
 [db]
-port = 54322
+port = 24322
 major_version = 17
 
 [db.migrations]
@@ -31,10 +34,10 @@ enabled = false
 enabled = true
 file_size_limit = "5MiB"
 
-# Local inbox for test emails: http://127.0.0.1:54324
+# Local inbox for test emails: http://127.0.0.1:24324
 [local_smtp]
 enabled = true
-port = 54324
+port = 24324
 
 [auth]
 enabled = true

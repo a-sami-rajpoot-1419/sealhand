@@ -67,8 +67,6 @@ jobs:
       - run: pnpm --filter @sealhand/web build
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with: { version: 3.7.0 }
-      # These ports are in the range Linux gives to outgoing connections, so one may be taken already.
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: supabase start
       - run: scripts/setup-local.sh
       - run: pnpm test:stack
@@ -100,8 +98,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with: { version: 3.7.0 }
-      # These ports are in the range Linux gives to outgoing connections, so one may be taken already.
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: supabase start
       - run: scripts/setup-local.sh
       # GitHub's machines have all that Chromium and Firefox need. WebKit needs more from Ubuntu, whose

@@ -41,11 +41,11 @@ export function explain(error: unknown): string {
     }
     return error.message;
   }
-  if (error instanceof WorkerError && WORKER_MESSAGES[error.code]) {
-    return WORKER_MESSAGES[error.code] ?? '';
-  }
   // Some code is only fetched when it is needed, and that fails in many ways without a connection.
-  if (!navigator.onLine) return OFFLINE;
+  const known = error instanceof WorkerError ? WORKER_MESSAGES[error.code] : undefined;
+  const notLoaded = !known || known === WORKER_MESSAGES.worker;
+  if (notLoaded && !navigator.onLine) return OFFLINE;
+  if (known) return known;
   // eslint-disable-next-line no-console -- unexpected, so keep the details for a bug report
   console.error(error);
   return 'Something went wrong in your browser. Reload the page, or try a different browser.';
