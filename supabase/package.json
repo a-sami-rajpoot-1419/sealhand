@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
+    "moderate": "node --env-file-if-exists=.env moderate.ts",
     "test:db": "vitest run"
   },
   "devDependencies": {

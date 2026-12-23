@@ -12,6 +12,10 @@ export const ERRORS = {
   wrong_recovery_key: { status: 401, message: 'That recovery key does not match this account.' },
   wrong_password: { status: 401, message: 'That password is not right.' },
   forbidden: { status: 403, message: 'You do not have access to that.' },
+  blocked: {
+    status: 403,
+    message: 'Sending is paused for you, because a file you sent was reported and removed.',
+  },
   not_found: { status: 404, message: 'We could not find that. It may have expired.' },
   conflict: { status: 409, message: 'That changed while you were working. Please try again.' },
   gone: { status: 410, message: 'This link has expired or has already been used.' },

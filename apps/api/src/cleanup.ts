@@ -4,8 +4,11 @@ import { describeError, log } from './log.ts';
 import { type Services, services } from './services.ts';
 import { partKey } from './storage.ts';
 
-/** Small enough to stay inside the platform's limit on outgoing requests per run. */
-const BATCH = 15;
+/**
+ * One storage request deletes them all, so a run stays inside the platform's limits. A file has up to
+ * 11 parts, which keeps that request under 1000 names.
+ */
+const BATCH = 90;
 
 export async function cleanup(deps: Services): Promise<{ deleted: number; failed: number }> {
   const { sql, blobs } = deps;
@@ -13,22 +16,28 @@ export async function cleanup(deps: Services): Promise<{ deleted: number; failed
     () => sql<{ id: string; part_count: number }[]>`select * from api.expired_shares(${BATCH})`,
   );
   let deleted = 0;
-  let failed = 0;
-  for (const share of due) {
+  if (due.length > 0) {
     try {
-      const keys = Array.from({ length: share.part_count }, (_, part) => partKey(share.id, part));
-      await blobs.delete(keys);
-      await call(() => sql`select api.confirm_deleted(${share.id})`);
-      deleted++;
+      await blobs.delete(
+        due.flatMap(({ id, part_count: parts }) =>
+          Array.from({ length: parts }, (_, part) => partKey(id, part)),
+        ),
+      );
+      const ids = JSON.stringify(due.map(({ id }) => id));
+      await call(
+        () =>
+          sql`select api.confirm_deleted(id) from jsonb_array_elements_text(${ids}::text::jsonb) id`,
+      );
+      deleted = due.length;
     } catch (error) {
-      // One bad file must not block the rest. It stays listed and is retried on the next run.
-      failed++;
+      // They stay listed and are tried again on the next run. The upkeep below must still happen.
       log('error', 'cleanup_failed', { error: describeError(error) });
     }
   }
   await call(() => sql`select api.prune()`);
+  await call(() => sql`select upkeep.forget_unfinished_sign_ups()`);
   await call(() => sql`select api.make_checkpoint()`);
-  return { deleted, failed };
+  return { deleted, failed: due.length - deleted };
 }
 
 export async function runCleanup(config: Config): Promise<void> {

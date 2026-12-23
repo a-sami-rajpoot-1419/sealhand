@@ -11,10 +11,18 @@ const CODES: Record<string, ErrorCode> = {
   SH409: 'conflict',
   SH410: 'gone',
   SH413: 'too_large',
+  SH420: 'rate_limited',
   SH429: 'quota_exceeded',
   SH430: 'inbox_full',
+  SH451: 'blocked',
   SH507: 'at_capacity',
 };
+
+/**
+ * Lost connection, deadlock, out of connections or space, and stopped or timed out: the request was
+ * fine and may work in a moment.
+ */
+const BUSY = /^(08|40|53|57)/;
 
 /** Hyperdrive keeps the real pool, so each request opens one cheap connection to it. */
 export function connect(connectionString: string): Sql {
@@ -31,6 +39,8 @@ export async function call<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (cause) {
+    // Decoding a parameter can already have found something wrong with the request.
+    if (cause instanceof AppError) throw cause;
     if (cause instanceof postgres.PostgresError) {
       const code = CODES[cause.code];
       if (code) throw new AppError(code, { cause });
@@ -38,7 +48,7 @@ export async function call<T>(run: () => Promise<T>): Promise<T> {
       if (cause.code.startsWith('22') || cause.code === '23514') {
         throw new AppError('bad_request', { cause });
       }
-      throw new AppError('internal', { cause });
+      throw new AppError(BUSY.test(cause.code) ? 'unavailable' : 'internal', { cause });
     }
     throw new AppError('unavailable', { cause });
   }

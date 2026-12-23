@@ -77,7 +77,7 @@ export const listSharesResponse = z.object({
   shares: z.array(
     z.object({
       id: z.string(),
-      state: z.enum(['uploading', 'ready', 'consumed', 'revoked', 'expired']),
+      state: z.enum(['uploading', 'ready', 'consumed', 'revoked', 'expired', 'removed']),
       sealedLabel: z.string().nullable(),
       size: z.number(),
       opens: z.number(),

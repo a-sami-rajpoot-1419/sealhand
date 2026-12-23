@@ -48,6 +48,11 @@ describe('configuration', () => {
     expect(() => parseEnv(production)).toThrow(/APP_ORIGIN: must use https.*SUPABASE_URL/);
   });
 
+  it('refuses development settings on a live site', () => {
+    const live = { ...env, APP_ORIGIN: 'https://sealhand.example' };
+    expect(() => parseEnv(live)).toThrow('APP_ENV: is development on a live site');
+  });
+
   it('does not echo a bad value', () => {
     expect(() => parseEnv({ ...env, HASH_KEY: 's3cret' })).toThrow(/^(?!.*s3cret)/);
   });

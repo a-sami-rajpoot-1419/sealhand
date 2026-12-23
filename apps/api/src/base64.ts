@@ -1,6 +1,15 @@
+import { AppError } from '@sealhand/shared';
 import { base64urlnopad } from '@scure/base';
 
-export const decode = (value: string): Uint8Array => base64urlnopad.decode(value);
+/** The schemas check the characters, but text can still have a length that no bytes encode to. */
+export function decode(value: string): Uint8Array {
+  try {
+    return base64urlnopad.decode(value);
+  } catch {
+    throw new AppError('bad_request');
+  }
+}
+
 export const encode = (value: Uint8Array): string => base64urlnopad.encode(value);
 
 /** Splits joined 32-byte hashes. */
