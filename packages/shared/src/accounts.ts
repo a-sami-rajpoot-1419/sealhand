@@ -23,6 +23,8 @@ export const newPassword = z.strictObject({
   sealedByPassword: sealed(61),
 });
 
+export type NewPassword = z.infer<typeof newPassword>;
+
 export const createAccountRequest = z.strictObject({
   email,
   accountRef: shareId,

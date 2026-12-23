@@ -20,6 +20,11 @@ export interface LinkTokens {
   readonly accessToken: string;
 }
 
+export interface LinkKeys extends LinkTokens {
+  /** Opens the sealed file key. Never sent anywhere. */
+  readonly wrapKey: Bytes;
+}
+
 export interface NewLink {
   readonly shareId: string;
   readonly secret: Bytes;
@@ -29,10 +34,8 @@ export interface NewLink {
   readonly sealedIdentity: Bytes;
 }
 
-async function linkKeys(
-  secret: Bytes,
-  password?: LinkPassword,
-): Promise<LinkTokens & { wrapKey: Bytes }> {
+/** Slow when there is a password, so callers should derive once and keep the result. */
+export async function linkKeys(secret: Bytes, password?: LinkPassword): Promise<LinkKeys> {
   const root = password
     ? concat(secret, await hashPassword(password.password, password.salt, password.params))
     : secret;
@@ -55,18 +58,11 @@ export async function createLink(password?: LinkPassword): Promise<NewLink> {
   return { shareId, secret, tokens, keys, sealedIdentity };
 }
 
-export async function linkTokens(secret: Bytes, password?: LinkPassword): Promise<LinkTokens> {
-  const { linkToken, accessToken } = await linkKeys(secret, password);
-  return { linkToken, accessToken };
-}
-
 export async function openLink(
   shareId: string,
-  secret: Bytes,
+  wrapKey: Bytes,
   sealedIdentity: Bytes,
-  password?: LinkPassword,
 ): Promise<KeyPair> {
-  const { wrapKey } = await linkKeys(secret, password);
   return keyPairFrom(fromUtf8(await open(wrapKey, sealedIdentity, context(shareId))));
 }
 

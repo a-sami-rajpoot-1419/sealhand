@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type Bytes,
   confirmationWords,
-  linkTokens,
+  linkKeys,
   passwordKeys,
   receiptKey,
   recoveryKeys,
@@ -35,7 +35,8 @@ const password = 'correct horse battery staple';
 
 describe('frozen v1 vectors', () => {
   it('link without a password', async () => {
-    const tokens = await linkTokens(secret);
+    const { wrapKey, ...tokens } = await linkKeys(secret);
+    expect(b64(wrapKey)).toBe(b64(hkdf(secret, 'link/wrap')));
     expect(tokens).toEqual({
       linkToken: b64(hkdf(secret, 'link/holder')),
       accessToken: b64(hkdf(secret, 'link/access')),
@@ -49,8 +50,9 @@ describe('frozen v1 vectors', () => {
   });
 
   it('link with a password', async () => {
-    const tokens = await linkTokens(secret, { password, salt });
+    const { wrapKey, ...tokens } = await linkKeys(secret, { password, salt });
     const root = Buffer.concat([secret, argon2(utf8(password), salt)]);
+    expect(b64(wrapKey)).toBe(b64(hkdf(root, 'link/wrap')));
     expect(tokens).toEqual({
       linkToken: b64(hkdf(secret, 'link/holder')),
       accessToken: b64(hkdf(root, 'link/access')),
