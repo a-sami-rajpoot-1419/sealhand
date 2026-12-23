@@ -41,7 +41,7 @@ export function SignInPage() {
 
   return (
     <>
-      <PageMeta title="Sign in" />
+      <PageMeta path="/sign-in" />
       <Hero
         title="Welcome back."
         lead="Your password unlocks your account on this device. It is never sent to us."

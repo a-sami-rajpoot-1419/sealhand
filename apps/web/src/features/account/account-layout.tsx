@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { useAccount } from './account-context';
+import { TermsNotice } from './terms-notice';
 
 const TABS = [
   { to: '/account', label: 'Sent files' },
@@ -38,6 +39,7 @@ export function AccountLayout() {
           </NavLink>
         ))}
       </nav>
+      <TermsNotice />
       <Outlet />
     </div>
   );

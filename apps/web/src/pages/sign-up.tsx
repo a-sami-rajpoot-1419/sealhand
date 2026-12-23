@@ -30,7 +30,7 @@ export function SignUpPage() {
 
   return (
     <>
-      <PageMeta title="Create an account" />
+      <PageMeta path="/sign-up" />
       <Hero
         title="Keep track of what you send."
         lead="A free account sends files up to 50 MB, keeps them for up to 7 days, and shows you when they were opened."
@@ -142,6 +142,21 @@ function ChoosePassword({ email, onCreated }: ChoosePasswordProps) {
           setProblem(null);
         }}
       />
+      <p className="text-sm text-muted-foreground">
+        By creating an account you agree to our{' '}
+        <Link to="/legal/terms" className="text-foreground underline underline-offset-4">
+          terms
+        </Link>{' '}
+        and{' '}
+        <Link to="/legal/acceptable-use" className="text-foreground underline underline-offset-4">
+          acceptable use rules
+        </Link>
+        . The{' '}
+        <Link to="/legal/privacy" className="text-foreground underline underline-offset-4">
+          privacy policy
+        </Link>{' '}
+        says what we store. We set one cookie, to keep you signed in.
+      </p>
       <Button type="submit" size="lg" className="w-full" aria-disabled={busy}>
         {busy ? 'Creating your account' : 'Create account'}
       </Button>

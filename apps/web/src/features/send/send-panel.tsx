@@ -95,6 +95,19 @@ export function SendPanel() {
           onFiles={choose}
         />
       )}
+      {!signedIn && (
+        <p className="text-sm text-muted-foreground">
+          By sending a file you agree to our{' '}
+          <Link to="/legal/terms" className="text-foreground underline underline-offset-4">
+            terms
+          </Link>{' '}
+          and{' '}
+          <Link to="/legal/acceptable-use" className="text-foreground underline underline-offset-4">
+            acceptable use rules
+          </Link>
+          .
+        </p>
+      )}
     </div>
   );
 }

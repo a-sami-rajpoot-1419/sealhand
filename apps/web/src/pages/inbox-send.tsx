@@ -9,7 +9,7 @@ export function InboxSendPage() {
   const { hash } = useLocation();
   return (
     <>
-      <PageMeta title="Send to a private inbox" indexed={false} />
+      <PageMeta title="Send to a private inbox" />
       <Hero
         title="Send a file to a private inbox."
         lead="It is locked on your device with the owner's key. After that only they can open it. Not us, and not even you."

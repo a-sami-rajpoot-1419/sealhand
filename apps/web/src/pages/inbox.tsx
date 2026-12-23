@@ -13,7 +13,7 @@ export function InboxPage() {
   const { account } = useAccount();
   return (
     <>
-      <PageMeta title="Inbox" indexed={false} />
+      <PageMeta title="Inbox" />
       <h1 className="mt-10 text-4xl font-semibold">Inbox</h1>
       <div className="mt-8 space-y-10">
         {account ? (

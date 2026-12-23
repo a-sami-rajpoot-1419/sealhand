@@ -21,7 +21,7 @@ export function RecoverPage() {
   const [step, setStep] = useState<Step>({ name: 'email' });
   return (
     <>
-      <PageMeta title="Recover your account" />
+      <PageMeta path="/recover" />
       <Hero
         title="Get back into your account."
         lead="You need your email and the recovery key you saved when you signed up. Everything in your account stays as it was."

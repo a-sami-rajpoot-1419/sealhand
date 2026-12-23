@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SecurityTint } from '@/components/security-tint';
+import { WhenReady } from '@/components/when-ready';
 
 interface HeroProps {
   title: string;
@@ -21,7 +22,7 @@ export function Hero({ title, lead, children, size = 'normal' }: HeroProps) {
           <p className="mt-6 text-xl leading-relaxed text-field-muted">{lead}</p>
         </div>
         <div className="self-start rounded-2xl bg-card p-5 text-card-foreground shadow-sheet sm:p-8">
-          {children}
+          <WhenReady>{children}</WhenReady>
         </div>
       </div>
     </section>

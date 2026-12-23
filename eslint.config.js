@@ -15,8 +15,8 @@ export default tseslint.config(
   },
   js.configs.recommended,
   {
-    // A service worker is served as written, so it is plain JavaScript.
-    files: ['apps/web/public/*.js'],
+    // These are served as written, so they are plain JavaScript.
+    files: ['apps/web/public/*.js', 'apps/web/src/*.inline.js'],
     languageOptions: {
       globals: {
         self: 'readonly',
@@ -24,6 +24,9 @@ export default tseslint.config(
         Response: 'readonly',
         ReadableStream: 'readonly',
         setTimeout: 'readonly',
+        document: 'readonly',
+        localStorage: 'readonly',
+        matchMedia: 'readonly',
       },
     },
   },

@@ -1,16 +1,7 @@
 import { useEffect, useRef } from 'react';
-import {
-  createBrowserRouter,
-  Link,
-  Outlet,
-  type RouteObject,
-  RouterProvider,
-  ScrollRestoration,
-  useLocation,
-} from 'react-router';
+import { Outlet, type RouteObject, ScrollRestoration, useLocation } from 'react-router';
+import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
-import { AccountLayout } from '@/features/account/account-layout';
-import { AccountProvider } from '@/features/account/account-provider';
 import { HomePage } from '@/pages/home';
 import { CrashPage, NotFoundPage } from '@/pages/problem';
 
@@ -38,28 +29,7 @@ function Layout() {
       <main ref={main} id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         <Outlet />
       </main>
-      <footer className="border-t border-deep-border bg-deep text-deep-muted">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-8 text-sm sm:px-8">
-          <p>Sealhand is in development and has not been audited by an outside party yet.</p>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-3">
-            <Link to="/lock" className="underline-offset-4 hover:underline">
-              Lock without sending
-            </Link>
-            <Link to="/receipts" className="underline-offset-4 hover:underline">
-              Check a receipt
-            </Link>
-            <Link to="/without-sealhand" className="underline-offset-4 hover:underline">
-              Open files without us
-            </Link>
-            <Link to="/report" className="underline-offset-4 hover:underline">
-              Report a file
-            </Link>
-            <a href="/#how-it-works" className="underline-offset-4 hover:underline">
-              How it works
-            </a>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter />
       <ScrollRestoration />
     </div>
   );
@@ -89,6 +59,16 @@ const pages: RouteObject[] = [
     path: 'report',
     lazy: async () => ({ Component: (await import('@/pages/report')).ReportPage }),
   },
+  { path: 'help', lazy: async () => ({ Component: (await import('@/pages/help')).HelpPage }) },
+  {
+    path: 'help/:slug',
+    lazy: async () => ({ Component: (await import('@/pages/help')).HelpArticlePage }),
+  },
+  { path: 'legal', lazy: async () => ({ Component: (await import('@/pages/legal')).LegalPage }) },
+  {
+    path: 'legal/:id',
+    lazy: async () => ({ Component: (await import('@/pages/legal')).LegalDocumentPage }),
+  },
   { path: 'lock', lazy: async () => ({ Component: (await import('@/pages/local')).LocalPage }) },
   {
     path: 'sign-up',
@@ -104,7 +84,9 @@ const pages: RouteObject[] = [
   },
   {
     path: 'account',
-    element: <AccountLayout />,
+    lazy: async () => ({
+      Component: (await import('@/features/account/account-layout')).AccountLayout,
+    }),
     children: [
       {
         index: true,
@@ -133,19 +115,11 @@ const pages: RouteObject[] = [
   { path: '*', element: <NotFoundPage /> },
 ];
 
-const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   {
     element: <Layout />,
     // Nothing to show while the first page's code loads. It is small and same-origin.
     hydrateFallbackElement: <></>,
     children: [{ errorElement: <CrashPage />, children: pages }],
   },
-]);
-
-export function App() {
-  return (
-    <AccountProvider>
-      <RouterProvider router={router} />
-    </AccountProvider>
-  );
-}
+];

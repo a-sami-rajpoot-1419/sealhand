@@ -20,7 +20,7 @@ export function ReceivePage() {
 
   return (
     <>
-      <PageMeta title="Open a sealed file" indexed={false} />
+      <PageMeta title="Open a sealed file" />
       <Hero
         title="Someone sealed a file for you."
         lead="It was locked before it left their device. Your browser unlocks it here, and we never see what is inside."

@@ -13,7 +13,7 @@ import {
   toBase64Url,
   type Vault,
 } from '@sealhand/crypto';
-import type { NewPassword, VaultResponse } from '@sealhand/shared';
+import { CURRENT_AGREEMENTS, type NewPassword, type VaultResponse } from '@sealhand/shared';
 import { api } from '@/lib/api';
 import { runCrypto } from '@/lib/crypto-client';
 
@@ -92,6 +92,7 @@ export async function createAccount(
     sealedSigningKey: toBase64Url(sealed.signingKey),
     recipient: vault.keys.recipient,
     signingPublicKey: toBase64Url(vault.signing.publicKey),
+    accepted: CURRENT_AGREEMENTS,
   });
   return { account: { accountRef, vault }, recoveryKey };
 }

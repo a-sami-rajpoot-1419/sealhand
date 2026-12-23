@@ -1,0 +1,5 @@
+/s/* /app 200
+/to/* /app 200
+/account /app 200
+/account/* /app 200
+/account-deleted /app 200
