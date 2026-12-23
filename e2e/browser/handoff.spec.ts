@@ -219,7 +219,18 @@ test('a receipt reaches the sender, and a changed copy is caught', async ({ page
   await expect(other.getByRole('heading', { name: 'This is not a receipt file' })).toBeVisible();
 });
 
-test('the public log can be recomputed, and a rewritten one is caught', async ({ page }) => {
+test('the public log can be recomputed, and a rewritten one is caught', async ({ page, other }) => {
+  test.slow();
+  // The log needs an entry and a checkpoint, which a new database does not have.
+  await signUp(page);
+  await page.getByRole('link', { name: 'Send a file' }).click();
+  await chooseFile(page, textFile('log.txt', 'an entry'));
+  await page.getByRole('button', { name: 'Seal and get link' }).click();
+  await other.goto(await page.getByLabel('Send this link').inputValue());
+  await other.getByRole('button', { name: 'Open and save the file' }).click();
+  await expect(other.getByText(/The sender now has a signed receipt/)).toBeVisible();
+  expect((await page.request.get('/cdn-cgi/local/scheduled')).ok()).toBe(true);
+
   await page.goto('/receipts');
   await page.getByRole('button', { name: 'Recheck the whole log' }).click();
   await expect(page.getByText(/^All \d+ entries fit/)).toBeVisible();
