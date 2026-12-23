@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["apps/api/*.config.ts"]
+  "include": ["apps/api/*.config.ts", "scripts/*.ts"]
 }

@@ -23,6 +23,7 @@ export default tseslint.config(
         URL: 'readonly',
         Response: 'readonly',
         ReadableStream: 'readonly',
+        setTimeout: 'readonly',
       },
     },
   },
@@ -32,7 +33,7 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['apps/api/*.config.ts'],
+          allowDefaultProject: ['apps/api/*.config.ts', 'scripts/*.ts'],
           defaultProject: 'tsconfig.node.json',
         },
         tsconfigRootDir: import.meta.dirname,
