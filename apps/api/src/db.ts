@@ -12,6 +12,7 @@ const CODES: Record<string, ErrorCode> = {
   SH410: 'gone',
   SH413: 'too_large',
   SH429: 'quota_exceeded',
+  SH430: 'inbox_full',
   SH507: 'at_capacity',
 };
 

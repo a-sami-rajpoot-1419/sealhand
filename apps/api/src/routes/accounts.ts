@@ -19,19 +19,16 @@ import {
   verifyCodeRequest,
   type verifyCodeResponse,
 } from '@sealhand/shared';
-import { base64urlnopad } from '@scure/base';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../app.ts';
+import { decode, encode } from '../base64.ts';
 import { call, type Sql } from '../db.ts';
 import { limit, parse, readJson, senderHash } from '../guard.ts';
 import { hashToken, keyedHash } from '../hash.ts';
 import { type Identity, supabaseIdentity } from '../identity.ts';
 import { services } from '../services.ts';
 import { endSession, requireSession, sessionUser, startSession } from '../session.ts';
-
-const decode = (value: string): Uint8Array => base64urlnopad.decode(value);
-const encode = (value: Uint8Array): string => base64urlnopad.encode(value);
 
 const DEFAULT_SETTINGS = { memory: 65536, iterations: 3 } as const;
 const PAGE = 50;

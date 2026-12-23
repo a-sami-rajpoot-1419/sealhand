@@ -2,15 +2,24 @@ import {
   accountResponse,
   AppError,
   type CreateAccountRequest,
+  type CreateInboxItemRequest,
   createShareResponse,
   type CreateShareRequest,
   errorBody,
+  inboxResponse,
+  listCheckpointsResponse,
+  listInboxResponse,
+  listPayeesResponse,
+  listReceiptsResponse,
   listSharesResponse,
+  myInboxResponse,
   type NewPassword,
+  openInboxItemResponse,
   openShareResponse,
   type OpenShareResponse,
   peekShareResponse,
   type PeekShareResponse,
+  readLogResponse,
   signInSettingsResponse,
   vaultResponse,
   verifyCodeResponse,
@@ -199,5 +208,50 @@ export const api = {
   },
   async stopShare(id: string) {
     await send(`/account/shares/${id}`, { method: 'DELETE', retry: true });
+  },
+
+  /** Safe to repeat: one opening is only ever recorded once. */
+  async addReceipt(id: string, json: { payload: string; signature: string }, token: string) {
+    await send(`/shares/${id}/receipt`, { method: 'POST', json, token, retry: true });
+  },
+  listReceipts: (id: string) =>
+    read(listReceiptsResponse, `/account/shares/${id}/receipts`, { retry: true }),
+  listCheckpoints: (before: number | null, signal?: AbortSignal) =>
+    read(listCheckpointsResponse, `/receipts/checkpoints${before ? `?before=${before}` : ''}`, {
+      signal,
+      retry: true,
+    }),
+  readLog: (after: number, signal?: AbortSignal) =>
+    read(readLogResponse, `/receipts/log?after=${after}`, { signal, retry: true }),
+
+  findInbox: (id: string, signal?: AbortSignal) =>
+    read(inboxResponse, `/inboxes/${id}`, { signal, retry: true }),
+  createInboxItem: (inbox: string, json: CreateInboxItemRequest, signal?: AbortSignal) =>
+    read(createShareResponse, `/inboxes/${inbox}/items`, { method: 'POST', json, signal }),
+  getInbox: (signal?: AbortSignal) =>
+    read(myInboxResponse, '/account/inbox', { signal, retry: true }),
+  async setInbox(id: string) {
+    await send('/account/inbox', { method: 'PUT', json: { id }, retry: true });
+  },
+  async removeInbox() {
+    await send('/account/inbox', { method: 'DELETE', retry: true });
+  },
+  listInbox(before: string | null, signal?: AbortSignal) {
+    const query = before ? `?${new URLSearchParams({ before }).toString()}` : '';
+    return read(listInboxResponse, `/account/inbox/items${query}`, { signal, retry: true });
+  },
+  openInboxItem: (id: string) =>
+    read(openInboxItemResponse, `/account/inbox/items/${id}/open`, { method: 'POST', retry: true }),
+  async removeInboxItem(id: string) {
+    await send(`/account/inbox/items/${id}`, { method: 'DELETE', retry: true });
+  },
+
+  listPayees: (signal?: AbortSignal) =>
+    read(listPayeesResponse, '/account/payees', { signal, retry: true }),
+  async addPayee(id: string, sealed: string) {
+    await send('/account/payees', { method: 'POST', json: { id, sealed } });
+  },
+  async removePayee(id: string) {
+    await send(`/account/payees/${id}`, { method: 'DELETE', retry: true });
   },
 };

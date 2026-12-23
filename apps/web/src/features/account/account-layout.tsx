@@ -3,6 +3,7 @@ import { useAccount } from './account-context';
 
 const TABS = [
   { to: '/account', label: 'Sent files' },
+  { to: '/account/inbox', label: 'Inbox' },
   { to: '/account/settings', label: 'Settings' },
 ];
 

@@ -3,7 +3,10 @@ import { type Context, Hono } from 'hono';
 import { type Config, parseEnv } from './env.ts';
 import { sameOrigin } from './guard.ts';
 import { describeError, log } from './log.ts';
+import { accountItems } from './routes/account-items.ts';
 import { accounts } from './routes/accounts.ts';
+import { inboxes } from './routes/inboxes.ts';
+import { receipts } from './routes/receipts.ts';
 import { shares } from './routes/shares.ts';
 
 export type AppEnv = {
@@ -34,6 +37,9 @@ export function createApp(): Hono<AppEnv> {
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
 
   app.route('/api/account', accounts);
+  app.route('/api/account', accountItems);
+  app.route('/api/inboxes', inboxes);
+  app.route('/api/receipts', receipts);
   app.route('/api/shares', shares);
 
   app.notFound((c) => errorResponse(c, 'not_found'));

@@ -1,17 +1,26 @@
 import {
+  confirmationWords,
+  createInboxItem,
   createLink,
   CryptoError,
   decryptFile,
   decryptMetadata,
   encryptFile,
+  type FileInfo,
   fromBase64Url,
   linkKeys,
   LOCK_HEADER_BYTES,
   lockedWith,
   lockWithPassword,
+  type NewLink,
   newSalt,
+  openInboxItem,
   openLink,
   passwordKeys,
+  PAYMENT_TYPE,
+  receiptKey,
+  signingKeyFrom,
+  signPayment,
   toBase64Url,
   unlockWithPassword,
 } from '@sealhand/crypto';
@@ -21,6 +30,7 @@ import type {
   LocalFile,
   OperationName,
   Output,
+  SealedShare,
   WorkerReply,
   WorkerRequest,
 } from './operations';
@@ -85,24 +95,80 @@ async function deliver(stream: ByteStream, port: MessagePort | null): Promise<Bl
   return null;
 }
 
+type Link = NewLink & { passwordSalt: string | null };
+
+async function newLink(password: string | null): Promise<Link> {
+  if (password === null) return { ...(await createLink()), passwordSalt: null };
+  const salt = newSalt();
+  return { ...(await createLink({ password, salt })), passwordSalt: toBase64Url(salt) };
+}
+
+async function encryptTo(recipient: string, source: ByteStream, info: FileInfo) {
+  const encrypted = await encryptFile(source, info, recipient);
+  const body = await toBlob(encrypted.stream);
+  return {
+    sealedMetadata: toBase64Url(await encrypted.metadata),
+    digest: fromBase64Url(await encrypted.digest),
+    body,
+  };
+}
+
+async function sealInto(link: Link, source: ByteStream, info: FileInfo): Promise<SealedShare> {
+  const [sealed, { publicKey }] = await Promise.all([
+    encryptTo(link.keys.recipient, source, info),
+    receiptKey(link.keys.identity),
+  ]);
+  return {
+    id: link.shareId,
+    secret: link.secret,
+    tokens: link.tokens,
+    passwordSalt: link.passwordSalt,
+    sealedIdentity: toBase64Url(link.sealedIdentity),
+    receiptKey: toBase64Url(publicKey),
+    ...sealed,
+  };
+}
+
 const operations: { [N in OperationName]: (input: Input<N>) => Promise<Output<N>> } = {
   async seal({ file, password }) {
-    const salt = newSalt();
-    const link = await createLink(password === null ? undefined : { password, salt });
-    const info = { name: file.name, type: file.type };
-    const encrypted = await encryptFile(counted(file), info, link.keys.recipient);
-    const body = await toBlob(encrypted.stream);
-    return {
-      id: link.shareId,
-      secret: link.secret,
-      tokens: link.tokens,
-      passwordSalt: password === null ? null : toBase64Url(salt),
-      sealedIdentity: toBase64Url(link.sealedIdentity),
-      sealedMetadata: toBase64Url(await encrypted.metadata),
-      digest: fromBase64Url(await encrypted.digest),
-      body,
-    };
+    const link = await newLink(password);
+    return sealInto(link, counted(file), { name: file.name, type: file.type });
   },
+
+  async sealPayment({ details, signingSeed, password }) {
+    const link = await newLink(password);
+    const key = signingKeyFrom(signingSeed);
+    const { file, payload } = signPayment(key, link.shareId, details);
+    const info = { name: 'payment details', type: PAYMENT_TYPE };
+    const [sealed, words] = await Promise.all([
+      sealInto(link, new Blob([file]).stream(), info),
+      confirmationWords(key.publicKey, payload),
+    ]);
+    return { ...sealed, words };
+  },
+
+  async sealForInbox({ file, recipient, note }) {
+    const item = await createInboxItem(recipient, note);
+    const info = { name: file.name, type: file.type };
+    const sealed = await encryptTo(item.keys.recipient, counted(file), info);
+    return { id: item.shareId, sealedIdentity: toBase64Url(item.sealedIdentity), ...sealed };
+  },
+
+  openInbox: ({ items, identity }) =>
+    Promise.all(
+      items.map(async ({ id, sealedIdentity, sealedMetadata }) => {
+        try {
+          const { keys, note } = await openInboxItem(id, fromBase64Url(sealedIdentity), identity);
+          const metadata = await decryptMetadata(fromBase64Url(sealedMetadata), keys.identity);
+          return { identity: keys.identity, metadata, note };
+        } catch {
+          // Anyone can send here, so a damaged item is expected. The list says it is unreadable.
+          return null;
+        }
+      }),
+    ),
+
+  confirmationWords: ({ publicKey, payload }) => confirmationWords(publicKey, payload),
 
   linkKeys: ({ secret, password }) => linkKeys(secret, password),
 

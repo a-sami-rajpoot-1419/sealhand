@@ -1,16 +1,29 @@
-import { type Bytes, type FileMetadata, fromBase64Url, parseSecret } from '@sealhand/crypto';
 import {
-  AppError,
-  type OpenShareResponse,
-  partCount,
-  type PeekShareResponse,
-} from '@sealhand/shared';
+  type Bytes,
+  CryptoError,
+  type FileMetadata,
+  fromBase64Url,
+  openPayment,
+  parseSecret,
+  PAYMENT_TYPE,
+  type SignedPayment,
+  signReceipt,
+  toBase64Url,
+} from '@sealhand/crypto';
+import { AppError, type OpenShareResponse, type PeekShareResponse } from '@sealhand/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { runCrypto } from '@/lib/crypto-client';
 import { saveBlob } from '@/lib/download';
 import { explain } from '@/lib/explain';
 import { safeFileName } from '@/lib/file-name';
+import { downloadSealed } from '@/lib/transfer';
+
+/** The file as it was sent, with the key that opens it in any age tool. */
+export interface LockedCopy {
+  body: Blob;
+  identity: string;
+}
 
 export interface OpenedFile {
   name: string;
@@ -27,9 +40,15 @@ export type ReceiveState =
   | { step: 'downloading' | 'unsealing'; file: OpenedFile; progress: number }
   /** The link is used, but this page can still fetch the file for a while. */
   | { step: 'interrupted'; file: OpenedFile; message: string }
-  | { step: 'saved'; file: OpenedFile };
+  | { step: 'saved'; file: OpenedFile; copy: LockedCopy }
+  | { step: 'payment'; payment: SignedPayment }
+  /** The signature is wrong, so the details must not be used or even shown. */
+  | { step: 'forged' };
+
+export type ReceiptState = 'none' | 'sending' | 'sent' | 'failed';
 
 interface Opened {
+  wantsReceipt: boolean;
   reply: OpenShareResponse;
   identity: string;
   metadata: FileMetadata;
@@ -45,6 +64,16 @@ function readSecret(text: string): Bytes | null {
   }
 }
 
+/** Null when the details were changed, forged or copied from another link. */
+function readPayment(bytes: Bytes, shareId: string): SignedPayment | null {
+  try {
+    return openPayment(bytes, shareId);
+  } catch (error) {
+    if (error instanceof CryptoError) return null;
+    throw error;
+  }
+}
+
 const isGone = (error: unknown): boolean =>
   error instanceof AppError &&
   (error.code === 'gone' || error.code === 'not_found' || error.code === 'bad_request');
@@ -53,6 +82,7 @@ const isGone = (error: unknown): boolean =>
 export function useReceive(shareId: string, secretText: string) {
   const [secret] = useState(() => readSecret(secretText));
   const [state, setState] = useState<ReceiveState>({ step: secret ? 'checking' : 'incomplete' });
+  const [receipt, setReceipt] = useState<ReceiptState>('none');
   const [attempt, setAttempt] = useState(0);
   const opened = useRef<Opened | null>(null);
   const saved = useRef<Blob | null>(null);
@@ -77,19 +107,33 @@ export function useReceive(shareId: string, secretText: string) {
     };
   }, [shareId, secret, attempt]);
 
+  const sendReceipt = useCallback(async (): Promise<void> => {
+    if (!opened.current?.wantsReceipt) return;
+    const { reply, identity, metadata } = opened.current;
+    setReceipt('sending');
+    try {
+      const { digest } = metadata;
+      const { payload, signature } = await signReceipt(identity, shareId, digest, reply.grantToken);
+      const json = { payload: toBase64Url(payload), signature: toBase64Url(signature) };
+      await api.addReceipt(shareId, json, reply.grantToken);
+      setReceipt('sent');
+    } catch (error) {
+      // The file is open either way. The page says that the receipt did not arrive.
+      explain(error);
+      setReceipt('failed');
+    }
+  }, [shareId]);
+
   const fetchFile = useCallback(async (): Promise<void> => {
     if (!opened.current) return;
     const { reply, identity, metadata, file } = opened.current;
     const { signal } = page.current;
     try {
       setState({ step: 'downloading', file, progress: 0 });
-      const parts: Blob[] = [];
-      const count = partCount(reply.size);
-      for (let part = 0; part < count; part++) {
-        parts.push(await api.downloadPart(shareId, part, reply.grantToken, signal));
-        setState({ step: 'downloading', file, progress: (part + 1) / count });
-      }
-      const body = new Blob(parts);
+      const { size, grantToken } = reply;
+      const body = await downloadSealed(shareId, size, grantToken, signal, (progress) => {
+        setState({ step: 'downloading', file, progress });
+      });
       setState({ step: 'unsealing', file, progress: 0 });
       // Resolves only after every byte is checked, so a damaged file is never saved.
       const plain = await runCrypto(
@@ -102,14 +146,20 @@ export function useReceive(shareId: string, secretText: string) {
           },
         },
       );
+      void sendReceipt();
+      if (metadata.type === PAYMENT_TYPE) {
+        const payment = readPayment(new Uint8Array(await plain.arrayBuffer()), shareId);
+        setState(payment ? { step: 'payment', payment } : { step: 'forged' });
+        return;
+      }
       saved.current = plain;
       saveBlob(plain, file.name);
-      setState({ step: 'saved', file });
+      setState({ step: 'saved', file, copy: { body, identity } });
     } catch (error) {
       if (signal.aborted) return;
       setState({ step: 'interrupted', file, message: explain(error) });
     }
-  }, [shareId]);
+  }, [shareId, sendReceipt]);
 
   const open = useCallback(
     async (share: PeekShareResponse, password: string | null): Promise<void> => {
@@ -141,7 +191,7 @@ export function useReceive(shareId: string, secretText: string) {
           size: metadata.size,
           digest: fromBase64Url(metadata.digest),
         };
-        opened.current = { reply, identity, metadata, file };
+        opened.current = { reply, identity, metadata, file, wantsReceipt: share.receipt };
       } catch (error) {
         if (signal.aborted) return;
         setState(
@@ -165,5 +215,5 @@ export function useReceive(shareId: string, secretText: string) {
     if (saved.current && opened.current) saveBlob(saved.current, opened.current.file.name);
   }, []);
 
-  return { state, open, fetchFile, checkAgain, saveAgain };
+  return { state, receipt, open, fetchFile, checkAgain, saveAgain };
 }
