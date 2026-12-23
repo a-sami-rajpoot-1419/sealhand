@@ -1,0 +1,283 @@
+import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
+import { env } from 'cloudflare:workers';
+import { errorBody, LIMITS, openShareResponse, peekShareResponse } from '@sealhand/shared';
+import { base16, base64urlnopad } from '@scure/base';
+import postgres from 'postgres';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../src/app.ts';
+import { runCleanup } from '../../src/cleanup.ts';
+import { parseEnv } from '../../src/env.ts';
+
+const ORIGIN = 'http://localhost:5173';
+const app = createApp();
+const randomBytes = (length: number) => crypto.getRandomValues(new Uint8Array(length));
+const toBase64Url = (bytes: Uint8Array): string => base64urlnopad.encode(bytes);
+
+/** Opaque values shaped like the browser's. The Worker never sees anything it could decrypt. */
+const newLink = () => ({
+  shareId: toBase64Url(randomBytes(16)),
+  sealedIdentity: randomBytes(106),
+  tokens: { linkToken: toBase64Url(randomBytes(32)), accessToken: toBase64Url(randomBytes(32)) },
+});
+type NewLink = ReturnType<typeof newLink>;
+let visitor = 0;
+const newAddress = (): string => `198.51.${Math.floor(++visitor / 250)}.${visitor % 250}`;
+
+interface Call {
+  json?: unknown;
+  body?: BodyInit;
+  token?: string;
+  ip?: string;
+  headers?: Record<string, string>;
+}
+
+async function call(method: string, path: string, options: Call = {}): Promise<Response> {
+  const ctx = createExecutionContext();
+  const headers: Record<string, string> = {
+    origin: ORIGIN,
+    'cf-connecting-ip': options.ip ?? newAddress(),
+    ...(options.token && { authorization: `Bearer ${options.token}` }),
+    ...(options.json !== undefined && { 'content-type': 'application/json' }),
+    ...options.headers,
+  };
+  const body = options.json === undefined ? options.body : JSON.stringify(options.json);
+  const init = { method, headers, ...(body !== undefined && { body }) };
+  const response = await app.request(`/api${path}`, init, env, ctx);
+  const copy = new Response(response.body && (await response.arrayBuffer()), response);
+  await waitOnExecutionContext(ctx);
+  return copy;
+}
+
+async function code(response: Response): Promise<string> {
+  return errorBody.parse(await response.json()).error.code;
+}
+
+function admin(): postgres.Sql {
+  const { TEST_ADMIN_URL } = env as unknown as { TEST_ADMIN_URL: string };
+  return postgres(TEST_ADMIN_URL, { max: 1, fetch_types: false });
+}
+
+interface Sent {
+  link: NewLink;
+  manageToken: string;
+  bytes: Uint8Array;
+}
+
+function shareBody(link: NewLink, manageToken: string, size: number, extra: object = {}) {
+  return {
+    id: link.shareId,
+    manageToken,
+    ...link.tokens,
+    sealedIdentity: toBase64Url(link.sealedIdentity),
+    size,
+    ageSeconds: 3600,
+    ...extra,
+  };
+}
+
+async function sendFile(size: number, extra: object = {}): Promise<Sent> {
+  const bytes = new Uint8Array(size).fill(42);
+  bytes[size - 1] = 7;
+  const link = newLink();
+  const manageToken = toBase64Url(randomBytes(32));
+  const created = await call('POST', '/shares', {
+    json: shareBody(link, manageToken, bytes.length, extra),
+  });
+  expect(created.status).toBe(201);
+  for (let part = 0; part * LIMITS.partBytes < bytes.length; part++) {
+    const body = bytes.slice(part * LIMITS.partBytes, (part + 1) * LIMITS.partBytes);
+    const put = await call('PUT', `/shares/${link.shareId}/parts/${part}`, {
+      body,
+      token: manageToken,
+      headers: { 'content-length': String(body.length) },
+    });
+    expect(put.status).toBe(204);
+  }
+  const done = await call('POST', `/shares/${link.shareId}/complete`, {
+    json: { sealedMetadata: toBase64Url(randomBytes(200)) },
+    token: manageToken,
+  });
+  expect(done.status).toBe(204);
+  return { link, manageToken, bytes };
+}
+
+const openIt = (link: NewLink, tokens = link.tokens, ip?: string) =>
+  call('POST', `/shares/${link.shareId}/open`, { json: tokens, ...(ip && { ip }) });
+
+afterEach(() => fetch('https://storage.test/__up'));
+
+describe('sending and opening', () => {
+  it('delivers a two-part file end to end, once', async () => {
+    const { link, bytes } = await sendFile(6 * 1024 * 1024, { maxOpens: 1 });
+    const { linkToken } = link.tokens;
+    const peek = await call('POST', `/shares/${link.shareId}/peek`, { json: { linkToken } });
+    expect(peekShareResponse.parse(await peek.json())).toMatchObject({ opensLeft: 1 });
+
+    const opened = openShareResponse.parse(await (await openIt(link)).json());
+    expect(opened.partCount).toBe(2);
+    const parts = [];
+    for (let part = 0; part < opened.partCount; part++) {
+      const got = await call('GET', `/shares/${link.shareId}/parts/${part}`, {
+        token: opened.grantToken,
+      });
+      expect(got.status).toBe(200);
+      parts.push(await got.arrayBuffer());
+    }
+    expect(opened.sealedIdentity).toBe(toBase64Url(link.sealedIdentity));
+    const received = new Uint8Array(await new Blob(parts).arrayBuffer());
+    expect(received.length).toBe(bytes.length);
+    expect(received.every((byte, i) => byte === bytes[i])).toBe(true);
+
+    const again = await openIt(link);
+    expect(again.status).toBe(410);
+    expect(await code(again)).toBe('gone');
+  }, 30_000);
+
+  it('stores tokens only as hashes', async () => {
+    const { link, manageToken } = await sendFile(10);
+    const rows =
+      await admin()`select to_jsonb(s)::text as row from app.shares s where id = ${link.shareId}`;
+    const row = String(rows[0]?.row);
+    const { linkToken, accessToken } = link.tokens;
+    for (const secret of [linkToken, accessToken, manageToken]) {
+      expect(row).not.toContain(secret);
+      expect(row).not.toContain(base16.encode(new TextEncoder().encode(secret)).toLowerCase());
+    }
+  });
+
+  it('counts wrong passwords, then locks and says for how long', async () => {
+    const { link } = await sendFile(10);
+    const wrong = { ...link.tokens, accessToken: toBase64Url(randomBytes(32)) };
+    for (let i = 0; i < 5; i++)
+      expect(await code(await openIt(link, wrong))).toBe('wrong_password');
+    const locked = await openIt(link);
+    expect(locked.status).toBe(423);
+    expect(Number(locked.headers.get('retry-after'))).toBeGreaterThan(0);
+  });
+
+  it('answers the same for a missing link and a wrong link token', async () => {
+    const { link } = await sendFile(10);
+    const linkToken = toBase64Url(randomBytes(32));
+    const missing = toBase64Url(randomBytes(16));
+    for (const id of [link.shareId, missing]) {
+      const response = await call('POST', `/shares/${id}/peek`, { json: { linkToken } });
+      expect(response.status).toBe(404);
+    }
+  });
+
+  it('lets only the sender revoke', async () => {
+    const { link, manageToken } = await sendFile(10);
+    const path = `/shares/${link.shareId}`;
+    const stranger = toBase64Url(randomBytes(32));
+    expect((await call('DELETE', path, { token: stranger })).status).toBe(404);
+    expect((await call('DELETE', path)).status).toBe(401);
+    expect((await call('DELETE', path, { token: manageToken })).status).toBe(204);
+    expect((await openIt(link)).status).toBe(410);
+  });
+});
+
+describe('protection', () => {
+  it('refuses writes from other sites', async () => {
+    for (const origin of ['https://evil.test', 'null', '']) {
+      const response = await call('POST', '/shares', { json: {}, headers: { origin } });
+      expect(response.status).toBe(403);
+    }
+  });
+
+  it.each([
+    ['not json', { body: '{', headers: { 'content-type': 'application/json' } }, 400],
+    ['wrong type', { body: '{}', headers: { 'content-type': 'text/plain' } }, 400],
+    ['unknown field', { json: { admin: true } }, 400],
+    ['huge body', { json: { id: 'x'.repeat(70_000) } }, 413],
+  ])('rejects %s', async (_name, options, status) => {
+    expect((await call('POST', '/shares', options)).status).toBe(status);
+  });
+
+  it.each(["' or 1=1 --", '../../etc/passwd', 'a'.repeat(500), '%00', '<script>'])(
+    'treats %j as a bad id, never as SQL or a path',
+    async (id) => {
+      const json = { linkToken: toBase64Url(randomBytes(32)) };
+      const path = `/shares/${encodeURIComponent(id)}/peek`;
+      expect([400, 404]).toContain((await call('POST', path, { json })).status);
+    },
+  );
+
+  it('refuses a part whose size differs from the reservation', async () => {
+    const link = newLink();
+    const token = toBase64Url(randomBytes(32));
+    await call('POST', '/shares', { json: shareBody(link, token, 1000) });
+    const response = await call('PUT', `/shares/${link.shareId}/parts/0`, {
+      body: new Uint8Array(999),
+      token,
+      headers: { 'content-length': '999' },
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it('limits one network, including across an IPv6 block', async () => {
+    const { link } = await sendFile(10);
+    const { linkToken } = link.tokens;
+    const statuses: number[] = [];
+    for (let i = 0; i < 32; i++) {
+      const wrong = { linkToken, accessToken: link.tokens.accessToken };
+      statuses.push((await openIt(link, wrong, `2001:db8:1:2::${i.toString(16)}`)).status);
+    }
+    expect(statuses.slice(0, 30)).not.toContain(429);
+    expect(statuses.slice(30)).toEqual([429, 429]);
+  });
+});
+
+describe('when something is down', () => {
+  it('reports a storage outage and lets the upload be retried', async () => {
+    const link = newLink();
+    const token = toBase64Url(randomBytes(32));
+    await call('POST', '/shares', { json: shareBody(link, token, 100) });
+    const put = () =>
+      call('PUT', `/shares/${link.shareId}/parts/0`, {
+        body: new Uint8Array(100),
+        token,
+        headers: { 'content-length': '100' },
+      });
+    await fetch('https://storage.test/__down');
+    const failed = await put();
+    expect(failed.status).toBe(503);
+    expect(await failed.text()).not.toContain('outage');
+    await fetch('https://storage.test/__up');
+    expect((await put()).status).toBe(204);
+  });
+
+  it('reports a database outage without detail', async () => {
+    const broken = { ...env, DB: { connectionString: 'postgres://u:hunter2@127.0.0.1:1/x' } };
+    const ctx = createExecutionContext();
+    const init = {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify({ linkToken: toBase64Url(randomBytes(32)) }),
+    };
+    const id = toBase64Url(randomBytes(16));
+    const response = await app.request(`/api/shares/${id}/peek`, init, broken, ctx);
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toMatch(/hunter2|127\.0\.0\.1/);
+  });
+});
+
+describe('cleanup', () => {
+  const keys = async (): Promise<string[]> =>
+    (await fetch('https://storage.test/__keys')).json<string[]>();
+  const clean = async (): Promise<void> => {
+    await runCleanup(parseEnv(env));
+  };
+
+  it('deletes stored parts, and tries again after an outage', async () => {
+    const { link, manageToken } = await sendFile(10);
+    const { link: live } = await sendFile(10);
+    await call('DELETE', `/shares/${link.shareId}`, { token: manageToken });
+    await fetch('https://storage.test/__down');
+    await clean();
+    await fetch('https://storage.test/__up');
+    expect(await keys()).toContain(`${link.shareId}/0`);
+    await clean();
+    expect(await keys()).not.toContain(`${link.shareId}/0`);
+    expect(await keys()).toContain(`${live.shareId}/0`);
+  });
+});

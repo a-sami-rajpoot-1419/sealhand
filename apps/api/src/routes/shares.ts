@@ -1,0 +1,177 @@
+import {
+  AppError,
+  completeShareRequest,
+  createShareRequest,
+  type createShareResponse,
+  openShareRequest,
+  type OpenShareResponse,
+  partCount,
+  partNumber,
+  peekShareRequest,
+  type PeekShareResponse,
+  shareId,
+  token,
+} from '@sealhand/shared';
+import { base64urlnopad } from '@scure/base';
+import { Hono } from 'hono';
+import type { z } from 'zod';
+import type { AppEnv } from '../app.ts';
+import { call } from '../db.ts';
+import { bearer, limit, parse, readJson, senderHash } from '../guard.ts';
+import { hashToken } from '../hash.ts';
+import { services } from '../services.ts';
+import { optionalSession } from '../session.ts';
+import { partKey } from '../storage.ts';
+
+const decode = (value: string): Uint8Array => base64urlnopad.decode(value);
+const encode = (value: Uint8Array): string => base64urlnopad.encode(value);
+
+interface PeekRow {
+  status: 'ready' | 'gone';
+  password_salt: Uint8Array | null;
+  size_bytes: string;
+  expires_at: Date;
+  opens_left: number | null;
+  retry_after: number | null;
+}
+
+interface OpenRow {
+  status: 'ok' | 'not_found' | 'gone' | 'locked' | 'wrong_password';
+  retry_after: number;
+  sealed_identity: Uint8Array;
+  sealed_metadata: Uint8Array;
+  size_bytes: string;
+  part_count: number;
+}
+
+export const shares = new Hono<AppEnv>()
+  .post('/', async (c) => {
+    const config = c.get('config');
+    const body = await readJson(c.req.raw, createShareRequest);
+    const [session, sender, manage, link, access] = await Promise.all([
+      optionalSession(c),
+      senderHash(c.req.raw, config.HASH_KEY),
+      hashToken(body.manageToken),
+      hashToken(body.linkToken),
+      hashToken(body.accessToken),
+    ]);
+    const { sql } = services(config);
+    await limit(sql, sender, 'share.create');
+    const [row] = await call(
+      () => sql<{ expires_at: Date }[]>`
+        select api.create_share(
+          ${body.id}, ${session}, ${sender}, ${manage}, ${link}, ${access},
+          ${body.passwordSalt === undefined ? null : decode(body.passwordSalt)},
+          ${decode(body.sealedIdentity)},
+          ${body.sealedLabel === undefined ? null : decode(body.sealedLabel)},
+          ${body.size}, ${partCount(body.size)}, ${body.maxOpens ?? null}, ${body.ageSeconds}
+        ) as expires_at`,
+    );
+    if (!row) throw new AppError('internal');
+    const reply = { expiresAt: row.expires_at.toISOString() };
+    return c.json<z.infer<typeof createShareResponse>>(reply, 201);
+  })
+
+  .put('/:id/parts/:part', async (c) => {
+    const id = parse(shareId, c.req.param('id'));
+    const part = parse(partNumber, c.req.param('part'));
+    const manage = await hashToken(bearer(c.req.header('authorization'), token));
+    const body = c.req.raw.body as ReadableStream<Uint8Array> | null;
+    if (!body) throw new AppError('bad_request');
+    const { sql, blobs } = services(c.get('config'));
+    const [row] = await call(
+      () => sql<{ size: number }[]>`select api.check_part(${id}, ${manage}, ${part}) as size`,
+    );
+    if (!row || Number(c.req.header('content-length')) !== row.size) {
+      throw new AppError('bad_request');
+    }
+    await blobs.put(partKey(id, part), body, row.size);
+    await call(() => sql`select api.record_part(${id}, ${manage}, ${part}, ${row.size})`);
+    return c.body(null, 204);
+  })
+
+  .post('/:id/complete', async (c) => {
+    const id = parse(shareId, c.req.param('id'));
+    const manage = await hashToken(bearer(c.req.header('authorization'), token));
+    const { sealedMetadata } = await readJson(c.req.raw, completeShareRequest);
+    const { sql } = services(c.get('config'));
+    await call(() => sql`select api.complete_share(${id}, ${manage}, ${decode(sealedMetadata)})`);
+    return c.body(null, 204);
+  })
+
+  .post('/:id/peek', async (c) => {
+    const config = c.get('config');
+    const id = parse(shareId, c.req.param('id'));
+    const { linkToken } = await readJson(c.req.raw, peekShareRequest);
+    const [sender, link] = await Promise.all([
+      senderHash(c.req.raw, config.HASH_KEY),
+      hashToken(linkToken),
+    ]);
+    const { sql } = services(config);
+    await limit(sql, sender, 'share.peek');
+    const [row] = await call(() => sql<PeekRow[]>`select * from api.peek_share(${id}, ${link})`);
+    if (!row) throw new AppError('not_found');
+    if (row.status === 'gone') throw new AppError('gone');
+    return c.json<PeekShareResponse>({
+      passwordSalt: row.password_salt && encode(row.password_salt),
+      size: Number(row.size_bytes),
+      expiresAt: row.expires_at.toISOString(),
+      opensLeft: row.opens_left,
+      lockedForSeconds: row.retry_after ?? 0,
+    });
+  })
+
+  .post('/:id/open', async (c) => {
+    const config = c.get('config');
+    const id = parse(shareId, c.req.param('id'));
+    const body = await readJson(c.req.raw, openShareRequest);
+    const grantToken = encode(crypto.getRandomValues(new Uint8Array(32)));
+    const [sender, link, access, grant] = await Promise.all([
+      senderHash(c.req.raw, config.HASH_KEY),
+      hashToken(body.linkToken),
+      hashToken(body.accessToken),
+      hashToken(grantToken),
+    ]);
+    const { sql } = services(config);
+    await limit(sql, sender, 'share.open');
+    const [row] = await call(
+      () => sql<OpenRow[]>`select * from api.open_share(${id}, ${link}, ${access}, ${grant})`,
+    );
+    if (!row) throw new AppError('internal');
+    if (row.status === 'locked') {
+      throw new AppError('locked', { retryAfterSeconds: row.retry_after });
+    }
+    if (row.status !== 'ok') throw new AppError(row.status);
+    return c.json<OpenShareResponse>({
+      grantToken,
+      sealedIdentity: encode(row.sealed_identity),
+      sealedMetadata: encode(row.sealed_metadata),
+      size: Number(row.size_bytes),
+      partCount: row.part_count,
+    });
+  })
+
+  .get('/:id/parts/:part', async (c) => {
+    const id = parse(shareId, c.req.param('id'));
+    const part = parse(partNumber, c.req.param('part'));
+    const grant = await hashToken(bearer(c.req.header('authorization'), token));
+    const { sql, blobs } = services(c.get('config'));
+    const [row] = await call(
+      () => sql<{ size: number }[]>`select api.use_grant(${id}, ${grant}, ${part}) as size`,
+    );
+    if (!row) throw new AppError('not_found');
+    return new Response(await blobs.get(partKey(id, part)), {
+      headers: {
+        'content-type': 'application/octet-stream',
+        'content-length': String(row.size),
+      },
+    });
+  })
+
+  .delete('/:id', async (c) => {
+    const id = parse(shareId, c.req.param('id'));
+    const manage = await hashToken(bearer(c.req.header('authorization'), token));
+    const { sql } = services(c.get('config'));
+    await call(() => sql`select api.revoke_share(${id}, ${manage}, null)`);
+    return c.body(null, 204);
+  });

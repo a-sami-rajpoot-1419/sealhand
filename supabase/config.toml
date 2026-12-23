@@ -1,0 +1,65 @@
+# Local stack. The hosted project must match the [auth] and [api] sections: see docs/operations.md
+project_id = "sealhand"
+
+# The browser never talks to Supabase, and the Worker uses SQL functions, not this API.
+[api]
+enabled = false
+
+[db]
+port = 54322
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = false
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[storage]
+enabled = true
+file_size_limit = "5MiB"
+
+# Local inbox for test emails: http://127.0.0.1:54324
+[local_smtp]
+enabled = true
+port = 54324
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+enable_signup = true
+enable_anonymous_sign_ins = false
+# The browser sends a 43-character derived value, never the typed password. Supabase makes its own
+# shorter placeholder when a code is first requested, so this cannot be 43.
+minimum_password_length = 32
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+otp_length = 8
+otp_expiry = 900
+max_frequency = "1s"
+
+[auth.rate_limit]
+email_sent = 1000
+token_verifications = 1000
+
+[auth.email.template.magic_link]
+subject = "Your Sealhand code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.confirmation]
+subject = "Your Sealhand code"
+content_path = "./supabase/templates/code.html"

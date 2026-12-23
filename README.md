@@ -13,16 +13,27 @@ Encryption happens in the browser. The server stores ciphertext and never receiv
 | `apps/web`        | React interface                                    |
 | `apps/api`        | Cloudflare Worker that serves the API and the site |
 | `packages/crypto` | Encryption, with no interface or network code      |
+| `supabase`        | Database migrations and their tests                |
 | `packages/shared` | Error codes and limits used by both sides          |
 
 ## Run it
 
-Needs Node 22.12+ and pnpm 12.
+Needs Node 22.12+, pnpm 12 and Docker and the
+[Supabase CLI](https://supabase.com/docs/guides/local-development).
 
 ```bash
 pnpm install
-pnpm check
+supabase start              # local database, storage, sign-in and test inbox
+scripts/setup-local.sh      # writes apps/api/.env
 pnpm dev
+```
+
+## Check it
+
+```bash
+pnpm check        # lint, format, types, unit tests, build
+pnpm test:db      # permissions, quotas and races on a temporary Postgres
+pnpm test:stack   # whole journeys on the local stack
 ```
 
 `pnpm test:interop` checks our files against the official [age](https://github.com/FiloSottile/age) tool.

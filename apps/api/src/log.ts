@@ -6,6 +6,12 @@ export function log(level: 'info' | 'warn' | 'error', event: string, fields: Fie
   console[level](JSON.stringify({ level, event, ...fields }));
 }
 
+/** Follows the cause chain. Database messages can quote user values, so only their code is kept. */
 export function describeError(error: unknown): string {
-  return error instanceof Error ? `${error.name}: ${error.message}` : 'non-error thrown';
+  if (!(error instanceof Error)) return 'non-error thrown';
+  const own =
+    error.name === 'PostgresError' && 'code' in error
+      ? `PostgresError ${String(error.code)}`
+      : `${error.name}: ${error.message}`;
+  return error.cause === undefined ? own : `${own} <- ${describeError(error.cause)}`;
 }

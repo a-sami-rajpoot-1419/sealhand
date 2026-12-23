@@ -9,6 +9,13 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"],
   },
+  // The database id is not secret. It is filled in when the production database exists.
+  "hyperdrive": [{ "binding": "DB", "id": "00000000000000000000000000000000" }],
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true },
-  "vars": { "APP_ENV": "development", "APP_ORIGIN": "http://localhost:5173" },
+  "vars": {
+    "APP_ENV": "development",
+    "APP_ORIGIN": "http://localhost:5173",
+    "SUPABASE_URL": "http://127.0.0.1:54321",
+  },
 }
