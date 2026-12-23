@@ -391,7 +391,12 @@ try {
       if (AGE) {
         const peaks: number[] = [];
         for (let i = 0; i < runs; i++) {
-          peaks.push(await peakMemory(() => timeProgram(AGE, ageArguments(fixture, operation))));
+          peaks.push(
+            await peakMemory(async () => {
+              const ms = await timeProgram(AGE, ageArguments(fixture, operation));
+              record('native', 'age', operation, megabytes, ms);
+            }),
+          );
         }
         keep('native', 'age', operation, peaks);
       }
