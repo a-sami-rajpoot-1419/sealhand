@@ -17,7 +17,8 @@ const UPLOAD_MS = 10 * 60_000;
 
 export function supabaseStore(url: string, secretKey: string): BlobStore {
   const base = `${url}/storage/v1/object`;
-  const headers = { apikey: secretKey, authorization: `Bearer ${secretKey}` };
+  // Only here: Supabase's secret keys are not tokens, and `Authorization` is for tokens.
+  const headers = { apikey: secretKey };
 
   async function request(path: string, init: RequestInit, wait = ANSWER_MS): Promise<Response> {
     const controller = new AbortController();

@@ -39,13 +39,14 @@ export function supabaseIdentity(
     method: string,
     path: string,
     body?: unknown,
-    bearer = secretKey,
+    userToken?: string,
   ): Promise<{ ok: true; data: unknown } | { ok: false; reason: string }> {
     const headers = new Headers({
       apikey: secretKey,
-      authorization: `Bearer ${bearer}`,
       'content-type': 'application/json',
     });
+    // Supabase's secret keys are not tokens, so this header is only for a visitor's own token.
+    if (userToken) headers.set('authorization', `Bearer ${userToken}`);
     // Lets Supabase apply its own limits per visitor instead of to all of us together.
     if (visitorAddress) headers.set('sb-forwarded-for', visitorAddress);
     let response: Response;
