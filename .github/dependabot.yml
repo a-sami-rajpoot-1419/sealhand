@@ -9,6 +9,15 @@ updates:
     groups:
       minor:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint does not accept the next major version yet, which stops the whole run.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # Follows the Node version we run, not the newest.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # The version hat.sh ships, for a fair benchmark.
+      - dependency-name: libsodium-wrappers
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
