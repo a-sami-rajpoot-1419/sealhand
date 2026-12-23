@@ -1,5 +1,6 @@
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 import { sealed, shareId, token } from './fields.ts';
+import { acceptedLegal } from './legal.ts';
 
 export const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 export const code = z.string().regex(/^\d{8}$/);
@@ -38,6 +39,7 @@ export const createAccountRequest = z.strictObject({
     .length(1959)
     .regex(/^age1pq1[a-z0-9]+$/),
   signingPublicKey: sealed(32),
+  accepted: acceptedLegal,
 });
 export type CreateAccountRequest = z.infer<typeof createAccountRequest>;
 

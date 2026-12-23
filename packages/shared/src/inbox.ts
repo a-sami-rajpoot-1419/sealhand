@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 import { sealed, shareId, token } from './fields.ts';
 
 export const inboxResponse = z.object({ recipient: z.string() });

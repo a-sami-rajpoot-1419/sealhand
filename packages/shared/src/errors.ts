@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 
 /**
  * Every failure the API can report. The status and message are safe to show to anyone:

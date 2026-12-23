@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 import { sealed, shareId, token } from './fields.ts';
 import { LIMITS } from './limits.ts';
 

@@ -2,7 +2,7 @@
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { base16, bech32, bech32m, createBase58check } from '@scure/base';
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 import { type Bytes, fromBase64Url, fromUtf8, toBase64Url, utf8 } from './bytes.ts';
 import { CryptoError } from './errors.ts';
 import { sign, type SigningKey, verify } from './sign.ts';

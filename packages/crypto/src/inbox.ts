@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 import { type Bytes, frame, fromUtf8, randomBytes, toBase64Url, utf8 } from './bytes.ts';
 import { CryptoError } from './errors.ts';
 import { decryptBytes, encryptBytes, generateKeyPair, type KeyPair, keyPairFrom } from './file.ts';

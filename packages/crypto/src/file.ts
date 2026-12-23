@@ -1,6 +1,6 @@
 import { Decrypter, Encrypter, generateHybridIdentity, identityToRecipient } from 'age-encryption';
 import { createSHA256 } from 'hash-wasm';
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 import { type Bytes, fromUtf8, toBase64Url, utf8 } from './bytes.ts';
 import { CryptoError } from './errors.ts';
 

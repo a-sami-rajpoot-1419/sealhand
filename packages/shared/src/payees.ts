@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 import { sealed, shareId } from './fields.ts';
 
 export const addPayeeRequest = z.strictObject({ id: shareId, sealed: sealed(29, 2048) });

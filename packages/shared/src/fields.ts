@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod-config.ts';
 
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 const encodedLength = (bytes: number): number => Math.ceil((bytes * 4) / 3);
