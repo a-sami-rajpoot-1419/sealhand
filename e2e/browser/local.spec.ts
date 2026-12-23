@@ -77,7 +77,7 @@ test('a download that takes a while is saved whole', async ({ page }, testInfo) 
   const source = testInfo.outputPath('video.bin');
   await writeFile(source, Buffer.alloc(size, randomBytes(1024 * 1024)));
   await page.goto('/lock');
-  await page.locator('input[type=file]').setInputFiles(source);
+  await chooseFile(page, source);
   await page.getByLabel('Password', { exact: true }).fill('plum kettle river');
   const [locked] = await Promise.all([
     page.waitForEvent('download'),

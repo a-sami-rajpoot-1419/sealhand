@@ -4,5 +4,5 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
     "types": ["node"]
   },
-  "include": ["stack", "load", "browser", "*.config.ts"]
+  "include": ["stack", "load", "browser", "*.ts"]
 }
