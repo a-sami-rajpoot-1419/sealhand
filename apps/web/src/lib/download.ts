@@ -24,6 +24,8 @@ export interface StreamedDownload {
 
 const WORKER_WAIT_MS = 5000;
 const CHECK_EVERY_MS = 2000;
+/** A busy device can answer late. A worker that was stopped restarts and says so by itself. */
+const MAX_UNANSWERED = 5;
 
 function within<T>(work: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -41,18 +43,18 @@ function within<T>(work: Promise<T>, ms: number): Promise<T> {
  * The file would then be cut short and still look complete. Asking after it keeps it awake, and
  * tells us if it was stopped anyway.
  */
-function watchOver(worker: ServiceWorker, id: string, onLost: () => void): () => void {
-  let answered = true;
+export function watchOver(worker: ServiceWorker, id: string, onLost: () => void): () => void {
+  let unanswered = 0;
   const timer = setInterval(() => {
-    if (!answered) {
+    if (unanswered >= MAX_UNANSWERED) {
       lost();
       return;
     }
-    answered = false;
+    unanswered++;
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = ({ data: running }: MessageEvent<boolean>) => {
       port1.close();
-      if (running) answered = true;
+      if (running) unanswered = 0;
       else lost();
     };
     worker.postMessage({ check: id }, [port2]);
