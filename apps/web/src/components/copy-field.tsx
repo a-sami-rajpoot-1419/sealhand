@@ -45,7 +45,7 @@ export function CopyField({ label, value, short = false }: CopyFieldProps) {
           id={id}
           readOnly
           value={value}
-          className="font-mono text-sm"
+          className="font-mono md:text-sm"
           onFocus={(event) => {
             event.currentTarget.select();
           }}
