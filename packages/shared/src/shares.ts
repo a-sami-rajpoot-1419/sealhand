@@ -17,6 +17,8 @@ export const createShareRequest = z.strictObject({
   sealedLabel: sealed(29, 1024).optional(),
   size: z.number().int().positive(),
   maxOpens: z.number().int().min(1).max(100).optional(),
+  /** Set when the sender wants signed receipts. */
+  receiptKey: sealed(32).optional(),
   ageSeconds: z.number().int().min(300).max(LIMITS.account.maxAgeSeconds),
 });
 export type CreateShareRequest = z.infer<typeof createShareRequest>;
@@ -32,6 +34,8 @@ export const peekShareResponse = z.object({
   expiresAt: z.iso.datetime(),
   opensLeft: z.number().nullable(),
   lockedForSeconds: z.number(),
+  /** Whether opening it sends the sender a receipt. */
+  receipt: z.boolean(),
 });
 export type PeekShareResponse = z.infer<typeof peekShareResponse>;
 

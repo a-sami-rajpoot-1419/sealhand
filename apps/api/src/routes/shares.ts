@@ -1,4 +1,5 @@
 import {
+  addReceiptRequest,
   AppError,
   completeShareRequest,
   createShareRequest,
@@ -9,22 +10,20 @@ import {
   partNumber,
   peekShareRequest,
   type PeekShareResponse,
+  receiptClaims,
   shareId,
   token,
 } from '@sealhand/shared';
-import { base64urlnopad } from '@scure/base';
 import { Hono } from 'hono';
 import type { z } from 'zod';
 import type { AppEnv } from '../app.ts';
+import { decode, encode } from '../base64.ts';
 import { call } from '../db.ts';
 import { bearer, limit, parse, readJson, senderHash } from '../guard.ts';
-import { hashToken } from '../hash.ts';
+import { hashToken, signatureMatches } from '../hash.ts';
 import { services } from '../services.ts';
 import { optionalSession } from '../session.ts';
 import { partKey } from '../storage.ts';
-
-const decode = (value: string): Uint8Array => base64urlnopad.decode(value);
-const encode = (value: Uint8Array): string => base64urlnopad.encode(value);
 
 interface PeekRow {
   status: 'ready' | 'gone';
@@ -33,6 +32,7 @@ interface PeekRow {
   expires_at: Date;
   opens_left: number | null;
   retry_after: number | null;
+  receipt: boolean;
 }
 
 interface OpenRow {
@@ -42,6 +42,28 @@ interface OpenRow {
   sealed_metadata: Uint8Array;
   size_bytes: string;
   part_count: number;
+}
+
+/** The bytes a receipt's signature covers, as `sign` in packages/crypto builds them. */
+function receiptMessage(payload: Uint8Array): Uint8Array {
+  const purpose = new TextEncoder().encode('sealhand/v1/sign/receipt');
+  const message = new Uint8Array(8 + purpose.length + payload.length);
+  const view = new DataView(message.buffer);
+  view.setUint32(0, purpose.length);
+  message.set(purpose, 4);
+  view.setUint32(4 + purpose.length, payload.length);
+  message.set(payload, 8 + purpose.length);
+  return message;
+}
+
+/** Whether a receipt names this file and this opening, so one cannot stand in for another. */
+function isFor(payload: Uint8Array, share: string, grant: Uint8Array): boolean {
+  try {
+    const claims = receiptClaims.parse(JSON.parse(new TextDecoder().decode(payload)));
+    return claims.share === share && claims.opening === encode(grant);
+  } catch {
+    return false;
+  }
 }
 
 export const shares = new Hono<AppEnv>()
@@ -64,7 +86,8 @@ export const shares = new Hono<AppEnv>()
           ${body.passwordSalt === undefined ? null : decode(body.passwordSalt)},
           ${decode(body.sealedIdentity)},
           ${body.sealedLabel === undefined ? null : decode(body.sealedLabel)},
-          ${body.size}, ${partCount(body.size)}, ${body.maxOpens ?? null}, ${body.ageSeconds}
+          ${body.size}, ${partCount(body.size)}, ${body.maxOpens ?? null}, ${body.ageSeconds},
+          ${body.receiptKey === undefined ? null : decode(body.receiptKey)}
         ) as expires_at`,
     );
     if (!row) throw new AppError('internal');
@@ -109,7 +132,11 @@ export const shares = new Hono<AppEnv>()
     ]);
     const { sql } = services(config);
     await limit(sql, sender, 'share.peek');
-    const [row] = await call(() => sql<PeekRow[]>`select * from api.peek_share(${id}, ${link})`);
+    const [row] = await call(
+      () => sql<PeekRow[]>`
+        select p.*, api.wants_receipt(${id}, ${link}) as receipt
+        from api.peek_share(${id}, ${link}) p`,
+    );
     if (!row) throw new AppError('not_found');
     if (row.status === 'gone') throw new AppError('gone');
     return c.json<PeekShareResponse>({
@@ -118,6 +145,7 @@ export const shares = new Hono<AppEnv>()
       expiresAt: row.expires_at.toISOString(),
       opensLeft: row.opens_left,
       lockedForSeconds: row.retry_after ?? 0,
+      receipt: row.receipt,
     });
   })
 
@@ -166,6 +194,27 @@ export const shares = new Hono<AppEnv>()
         'content-length': String(row.size),
       },
     });
+  })
+
+  .post('/:id/receipt', async (c) => {
+    const id = parse(shareId, c.req.param('id'));
+    const grant = await hashToken(bearer(c.req.header('authorization'), token));
+    const body = await readJson(c.req.raw, addReceiptRequest);
+    const [payload, signature] = [decode(body.payload), decode(body.signature)];
+    const { sql } = services(c.get('config'));
+    const [row] = await call(
+      () => sql<{ key: Uint8Array | null }[]>`select api.receipt_key(${id}, ${grant}) as key`,
+    );
+    if (!row?.key) throw new AppError('not_found');
+    // Keeps junk and replays out of a log that can never be edited.
+    if (
+      !(await signatureMatches(row.key, signature, receiptMessage(payload))) ||
+      !isFor(payload, id, grant)
+    ) {
+      throw new AppError('bad_request');
+    }
+    await call(() => sql`select api.record_receipt(${id}, ${grant}, ${payload}, ${signature})`);
+    return c.body(null, 204);
   })
 
   .delete('/:id', async (c) => {

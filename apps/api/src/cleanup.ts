@@ -27,6 +27,7 @@ export async function cleanup(deps: Services): Promise<{ deleted: number; failed
     }
   }
   await call(() => sql`select api.prune()`);
+  await call(() => sql`select api.make_checkpoint()`);
   return { deleted, failed };
 }
 

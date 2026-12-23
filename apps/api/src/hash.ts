@@ -5,6 +5,21 @@ export async function hashToken(token: string): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
 }
 
+/** False for anything malformed too. */
+export async function signatureMatches(
+  publicKey: Uint8Array,
+  signature: Uint8Array,
+  message: Uint8Array,
+): Promise<boolean> {
+  try {
+    const key = await crypto.subtle.importKey('raw', publicKey, 'Ed25519', false, ['verify']);
+    return await crypto.subtle.verify('Ed25519', key, signature, message);
+  } catch {
+    // The runtime throws on a key that is not a valid point.
+    return false;
+  }
+}
+
 /** For guessable values such as network addresses, which a plain hash would not hide. */
 export async function keyedHash(
   secret: string,

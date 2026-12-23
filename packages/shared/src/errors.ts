@@ -21,6 +21,10 @@ export const ERRORS = {
     status: 429,
     message: 'You have reached your storage limit. Delete a file or wait for one to expire.',
   },
+  inbox_full: {
+    status: 429,
+    message: 'That inbox is full right now. Ask its owner to make room, then try again.',
+  },
   rate_limited: { status: 429, message: 'Too many attempts. Please wait and try again.' },
   internal: { status: 500, message: 'Something went wrong on our side. Please try again.' },
   unavailable: { status: 503, message: 'We are having trouble right now. Please try again soon.' },
