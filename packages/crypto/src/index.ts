@@ -14,7 +14,10 @@ export {
   type KeyPair,
   keyPairFrom,
 } from './file.ts';
+export * from './inbox.ts';
 export { PASSWORD_PARAMS, type PasswordParams } from './kdf.ts';
 export * from './link.ts';
 export * from './password-file.ts';
+export * from './payment.ts';
+export * from './receipt.ts';
 export * from './sign.ts';
