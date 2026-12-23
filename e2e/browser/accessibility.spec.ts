@@ -23,6 +23,7 @@ const PUBLIC = [
   '/lock',
   '/receipts',
   '/without-sealhand',
+  '/report',
   '/sign-up',
   '/sign-in',
   '/recover',
@@ -53,6 +54,7 @@ test('sending, opening and account pages are accessible', async ({ page, other }
   const link = await page.getByLabel('Send this link').inputValue();
   await other.goto(link);
   await expect(other.getByRole('button', { name: 'Open and save the file' })).toBeVisible();
+  await other.getByText('Report this file').click();
   await check(other);
   await other.getByLabel('Password from the sender').fill('plum kettle');
   await other.getByRole('button', { name: 'Open and save the file' }).click();
