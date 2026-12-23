@@ -56,6 +56,11 @@ const pages: RouteObject[] = [
     }),
   },
   {
+    path: 'benchmarks',
+    lazy: async () => ({ Component: (await import('@/pages/benchmarks')).BenchmarksPage }),
+  },
+  { path: 'about', lazy: async () => ({ Component: (await import('@/pages/about')).AboutPage }) },
+  {
     path: 'report',
     lazy: async () => ({ Component: (await import('@/pages/report')).ReportPage }),
   },

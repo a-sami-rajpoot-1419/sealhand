@@ -4,7 +4,7 @@ import { createStaticHandler, createStaticRouter, StaticRouterProvider } from 'r
 import { HELP } from '@/content/help';
 import { LEGAL } from '@/content/legal';
 import { type PageInfo, PAGES as FIXED } from '@/content/pages';
-import { hasPlaceholders, OPERATOR, SITE } from '@/content/site';
+import { hasPlaceholders, OPERATOR, PROFILES, SITE } from '@/content/site';
 import { LEGAL_VERSIONS } from '@sealhand/shared';
 import { App } from './app';
 import { routes } from './routes';
@@ -66,7 +66,13 @@ export function structuredData(path: string): object[] {
         operatingSystem: 'Any, in a web browser',
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         isAccessibleForFree: true,
-        ...(!hasPlaceholders && { publisher: { '@type': 'Organization', name: OPERATOR.name } }),
+        ...(!hasPlaceholders && {
+          publisher: {
+            '@type': 'Person',
+            name: OPERATOR.name,
+            sameAs: PROFILES.map((profile) => profile.url),
+          },
+        }),
       },
     ];
   }

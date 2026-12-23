@@ -13,6 +13,7 @@ playwright-report/
 .dev.vars
 .dev.vars.*
 !.env.example
+!.env.production.example
 !.dev.vars.example
 *.pem
 *.key
@@ -26,3 +27,6 @@ backups/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Fetched or built by the benchmark
+bench/.cache/

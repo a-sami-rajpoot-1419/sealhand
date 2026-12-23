@@ -15,8 +15,8 @@ A new help article or legal document appears in the lists, the sitemap and the t
 
 ## Before opening to the public
 
-- **Have a lawyer read the legal documents.** They are drafts.
-- Fill in the operator's details in `site.ts`. Until then, the legal pages say that they are drafts.
+- No lawyer has read the legal documents. Have that done before charging money.
+- `site.ts` holds the operator's details. The legal pages say that they are drafts while any are missing.
 - Make sure you can keep what the documents promise. Among other things: an answer to security reports
   within 5 days and to privacy requests within a month, a person who reads every report, and 30 days' notice
   before closing.

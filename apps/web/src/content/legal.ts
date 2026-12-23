@@ -24,7 +24,7 @@ export const LEGAL: readonly LegalDocument[] = [
       {
         title: 'Who we are',
         body: [
-          'Sealhand is run by {name}, {address}, {country}. You can write to {email}. "We" means {name}, and "you" means the person using Sealhand.',
+          'Sealhand is run by {name}, an independent developer in {country}. It is not a company. You can write to {email}. "We" means {name}, and "you" means the person using Sealhand.',
           'By sending a file or making an account you agree to these terms and to the [acceptable use rules](/legal/acceptable-use). If you use Sealhand for an organisation, you confirm that you may agree for it.',
         ],
       },
@@ -138,7 +138,7 @@ export const LEGAL: readonly LegalDocument[] = [
       {
         title: 'Who is responsible',
         body: [
-          '{name}, {address}, {country}, is responsible for your data. Write to {email} with any question about it.',
+          '{name}, an independent developer in {country}, is responsible for your data. Write to {email} with any question about it.',
         ],
       },
       {
@@ -254,7 +254,7 @@ export const LEGAL: readonly LegalDocument[] = [
             'That you believe in good faith that the use is not allowed.',
             'That what you wrote is true, and your name and email address.',
           ],
-          'You can also send this to {email}, or by post to {name}, {address}, {country}.',
+          'You can also send this to {email}.',
         ],
       },
       {

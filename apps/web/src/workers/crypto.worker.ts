@@ -18,6 +18,7 @@ import {
   openLink,
   passwordKeys,
   PAYMENT_TYPE,
+  readFile,
   receiptKey,
   signingKeyFrom,
   signPayment,
@@ -42,18 +43,10 @@ const post = (reply: WorkerReply): void => {
 };
 
 /** Reports how much of the input has been read. */
-function counted(source: Blob): ByteStream {
-  let bytes = 0;
-  return source.stream().pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        bytes += chunk.length;
-        post({ kind: 'progress', bytes });
-        controller.enqueue(chunk);
-      },
-    }),
-  );
-}
+const counted = (source: Blob): ByteStream =>
+  readFile(source, (bytes) => {
+    post({ kind: 'progress', bytes });
+  });
 
 const toBlob = (stream: ByteStream): Promise<Blob> =>
   new Response(stream as ReadableStream<Uint8Array<ArrayBuffer>>).blob();
@@ -141,7 +134,7 @@ const operations: { [N in OperationName]: (input: Input<N>) => Promise<Output<N>
     const { file, payload } = signPayment(key, link.shareId, details);
     const info = { name: 'payment details', type: PAYMENT_TYPE };
     const [sealed, words] = await Promise.all([
-      sealInto(link, new Blob([file]).stream(), info),
+      sealInto(link, readFile(new Blob([file])), info),
       confirmationWords(key.publicKey, payload),
     ]);
     return { ...sealed, words };

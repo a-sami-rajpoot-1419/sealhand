@@ -2,10 +2,47 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { chooseFile, expect, sendFile, signUp, test, textFile } from './fixtures.ts';
 
+/** A narrow phone (the smallest width WCAG names), a phone on its side, tablets, a laptop, a monitor. */
+const SCREENS = [
+  { width: 740, height: 360 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+  // Last, because the checks below then run at this size.
+  { width: 320, height: 640 },
+];
+
+/** Looks for what makes a page awkward at one size, and names the elements at fault. */
+const layoutFaults = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const faults: string[] = [];
+    if (document.documentElement.scrollWidth > width) faults.push('the page scrolls sideways');
+    for (const element of document.querySelectorAll('body *')) {
+      const box = element.getBoundingClientRect();
+      // Text for screen readers only is one pixel large, on purpose. Our switches keep an invisible
+      // checkbox beside them, for forms.
+      const seen = element.checkVisibility({ opacityProperty: true });
+      if (box.width <= 1 || box.height <= 1 || !seen) continue;
+      const name = `${element.tagName.toLowerCase()} "${element.textContent.trim().slice(0, 40)}"`;
+      if (box.right > width + 1 || box.left < -1) faults.push(`${name} is cut off`);
+      // iPhones zoom into a field with smaller text, and do not zoom back out.
+      const typed = element.matches(
+        'textarea, select, input:not([type=checkbox], [type=radio], [type=file])',
+      );
+      if (typed && width < 768 && parseFloat(getComputedStyle(element).fontSize) < 16) {
+        faults.push(`${name} has text below 16 pixels`);
+      }
+    }
+    return faults;
+  });
+
 async function check(page: Page): Promise<void> {
-  // The smallest width WCAG expects a page to work at without scrolling sideways.
-  await page.setViewportSize({ width: 320, height: 640 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  for (const size of SCREENS) {
+    await page.setViewportSize(size);
+    expect(await layoutFaults(page), `${page.url()} at ${size.width} pixels`).toEqual([]);
+  }
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     // WebKit reports the change a moment later than the others.
@@ -23,9 +60,11 @@ const PUBLIC = [
   '/lock',
   '/receipts',
   '/without-sealhand',
+  '/about',
   '/report',
   '/help',
   '/help/payment-details',
+  '/benchmarks',
   '/legal',
   '/legal/privacy',
   '/sign-up',

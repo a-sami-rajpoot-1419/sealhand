@@ -65,6 +65,31 @@ export interface EncryptedFile {
   readonly digest: Promise<string>;
 }
 
+const READ_BYTES = 1024 * 1024;
+
+/**
+ * Reads a file piece by piece, each only when it is needed. Some browsers, WebKit among them, let
+ * `Blob.stream()` run ahead and fill the memory with a large file.
+ */
+export function readFile(
+  file: Blob,
+  onRead: (total: number) => void = () => undefined,
+): ReadableStream<Uint8Array> {
+  let at = 0;
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        const piece = new Uint8Array(await file.slice(at, at + READ_BYTES).arrayBuffer());
+        at += piece.length;
+        if (piece.length > 0) controller.enqueue(piece);
+        onRead(at);
+        if (at >= file.size) controller.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+}
+
 interface Tally {
   stream: ReadableStream<Uint8Array>;
   result: Promise<{ size: number; digest: string }>;

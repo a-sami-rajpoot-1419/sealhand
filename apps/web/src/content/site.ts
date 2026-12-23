@@ -3,19 +3,27 @@
  * `pnpm release:check` fails while any are left.
  */
 export const SITE = {
-  origin: 'https://sealhand.example',
-  source: 'https://github.com/a-sami-rajpoot-1419/SecureVault',
+  origin: 'https://sealhand.abdulsamibinanwar.workers.dev',
+  source: 'https://github.com/a-sami-rajpoot-1419/sealhand',
   /** When people should stop trusting security.txt. Renew it before then. */
   securityContactExpires: '2027-12-01T00:00:00Z',
 } as const;
 
 export const OPERATOR = {
-  name: '[Legal name or company]',
-  address: '[Postal address]',
-  country: '[Country]',
-  email: '[Contact email]',
-  region: '[Database region]',
+  name: 'Abdul Sami',
+  country: 'Pakistan',
+  email: 'abdulsamibinanwar2205@gmail.com',
+  /** Where the database is. */
+  region: 'Ireland',
 } as const;
+
+/** Shown in the footer and on the About page. */
+export const PROFILES = [
+  { name: 'Portfolio', url: 'https://abdulsamibinanwar.vercel.app' },
+  { name: 'GitHub', url: 'https://github.com/a-sami-rajpoot-1419' },
+  { name: 'LinkedIn', url: 'https://www.linkedin.com/in/abdul-sami-x1419' },
+  { name: 'X', url: 'https://x.com/AbdulSamiRajpo3' },
+] as const;
 
 export const hasPlaceholders = Object.values(OPERATOR).some((value) => value.startsWith('['));
 

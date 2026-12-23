@@ -13,6 +13,7 @@ export {
   generateKeyPair,
   type KeyPair,
   keyPairFrom,
+  readFile,
 } from './file.ts';
 export * from './inbox.ts';
 export { PASSWORD_PARAMS, type PasswordParams } from './kdf.ts';

@@ -1,3 +1,4 @@
+# Checks every change. A change on main is then put online by the last job.
 name: CI
 on:
   push:
@@ -9,7 +10,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never on main, where it could stop an update of the live database half way.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -46,6 +48,10 @@ jobs:
           echo "$AGE_SHA256  age.tar.gz" | sha256sum -c
           tar -xzf age.tar.gz -C "$RUNNER_TEMP"
       - run: AGE_BIN="$RUNNER_TEMP/age/age" pnpm test:interop
+      - name: Make a backup and restore it
+        run: |
+          AGE_BIN="$RUNNER_TEMP/age/age" scripts/with-database.sh \
+            pnpm --filter @sealhand/db exec vitest run tests/backup.test.ts
 
   stack:
     runs-on: ubuntu-latest
@@ -118,3 +124,66 @@ jobs:
       - run: pnpm audit --audit-level moderate
       - name: Scan full history for secrets
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks@sha256:bf00b5e039f0fad4b32935dc5ec1e358f227ccd097bcb64b971f0331072fe2ae git /repo --redact --no-banner
+
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with: { languages: '${{ matrix.language }}', build-mode: none, queries: security-extended }
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, interop, stack, browser, reproducible, audit, codeql]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Holds the two keys below, and gives them only to main.
+    environment:
+      name: production
+      url: https://sealhand.abdulsamibinanwar.workers.dev
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      # No cache here: nothing that another run has stored may end up on the live site.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 24 }
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with: { version: 3.7.0 }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm release:check
+      - run: pnpm --filter @sealhand/web build
+      # First, because migrations only add: the version that is online keeps working with them.
+      - name: Update the database
+        env:
+          ADMIN_DATABASE_URL: ${{ secrets.ADMIN_DATABASE_URL }}
+        run: supabase db push --remote="$ADMIN_DATABASE_URL" --yes
+      - name: Put the site and API online
+        id: online
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @sealhand/api exec wrangler deploy --env production --message "$GITHUB_SHA"
+      - name: Check that it works
+        run: pnpm live:smoke
+      - name: Check that it serves exactly this source
+        run: pnpm site:check https://sealhand.abdulsamibinanwar.workers.dev
+      - name: Go back to the version before
+        if: failure() && steps.online.outcome == 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @sealhand/api exec wrangler rollback --env production --message "Checks failed for $GITHUB_SHA"

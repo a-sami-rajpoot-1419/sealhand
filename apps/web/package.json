@@ -15,6 +15,7 @@
     "@radix-ui/react-slot": "^1.2.0",
     "@radix-ui/react-switch": "^1.2.0",
     "@radix-ui/react-tabs": "^1.1.0",
+    "@sealhand/bench": "workspace:*",
     "@sealhand/crypto": "workspace:*",
     "@sealhand/shared": "workspace:*",
     "class-variance-authority": "^0.7.1",

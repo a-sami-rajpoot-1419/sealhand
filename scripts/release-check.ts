@@ -21,7 +21,11 @@ if (!(daysLeft > 30 && daysLeft < 366)) {
   problems.push('securityContactExpires must be between 30 days and a year from now');
 }
 const wrangler = await readFile(new URL('../apps/api/wrangler.jsonc', import.meta.url), 'utf8');
-if (/"id": "0{32}"/.test(wrangler)) {
+const production = wrangler.slice(wrangler.indexOf('"production": {'));
+if (!production.includes(`"APP_ORIGIN": "${SITE.origin}"`)) {
+  problems.push('the Worker and the site have different addresses (apps/api/wrangler.jsonc)');
+}
+if (/"id": "0{32}"/.test(production)) {
   problems.push('the production database is not set (apps/api/wrangler.jsonc)');
 }
 

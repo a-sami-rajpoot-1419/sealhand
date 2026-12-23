@@ -1,0 +1,79 @@
+/**
+ * Prepares and checks .env.production, the keys of the live site. It names what is missing or looks
+ * wrong, and never prints a value.
+ */
+import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { chmodSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseEnv } from 'node:util';
+
+const root = join(import.meta.dirname, '..');
+const file = process.argv[2] ?? join(root, '.env.production');
+const say = (text: string): boolean => process.stdout.write(`${text}\n`);
+
+const fresh = readFileSync(join(root, '.env.production.example'), 'utf8')
+  .replace(/^HASH_KEY=$/m, `HASH_KEY=${randomBytes(32).toString('base64')}`)
+  .replace(/^API_DATABASE_PASSWORD=$/m, `API_DATABASE_PASSWORD=${randomBytes(32).toString('hex')}`);
+try {
+  // "wx" never overwrites, so a HASH_KEY in use cannot be lost here.
+  writeFileSync(file, fresh, { mode: 0o600, flag: 'wx' });
+  say(`Made ${file}`);
+} catch (error) {
+  if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
+}
+
+const env = parseEnv(readFileSync(file, 'utf8'));
+const project = /^https:\/\/([a-z0-9]{20})\.supabase\.co$/.exec(env.SUPABASE_URL ?? '')?.[1];
+
+function adminProblem(value: string): string | null {
+  if (/[[\]]/.test(value)) return 'still has a [placeholder] in it';
+  if (!URL.canParse(value)) return 'is not an address. Does the password have special characters?';
+  const { protocol, hostname, port, username, password } = new URL(value);
+  if (!/^postgres(ql)?:$/.test(protocol) || !password)
+    return 'must be postgresql://… with password';
+  if (!hostname.endsWith('.pooler.supabase.com') || port !== '5432') {
+    return 'must be the "Session pooler" address, with port 5432';
+  }
+  return project && username !== `postgres.${project}` ? 'belongs to another project' : null;
+}
+
+const matches =
+  (pattern: RegExp, problem: string) =>
+  (value: string): string | null =>
+    pattern.test(value) ? null : problem;
+
+const CHECKS: Record<string, (value: string) => string | null> = {
+  SUPABASE_URL: () => (project ? null : 'must look like https://….supabase.co, with nothing after'),
+  SUPABASE_SECRET_KEY: matches(/^sb_secret_\S{20,}$/, 'must start with sb_secret_'),
+  ADMIN_DATABASE_URL: adminProblem,
+  SUPABASE_ACCESS_TOKEN: matches(/^sbp_\S{20,}$/, 'must start with sbp_'),
+  BREVO_SMTP_LOGIN: matches(/^\S+@\S+$/, 'must look like an email address'),
+  BREVO_SMTP_KEY: matches(
+    /^xsmtpsib-\S{20,}$/,
+    'must start with xsmtpsib-. An API key does not work',
+  ),
+  EMAIL_SENDER: matches(/^\S+@\S+\.\S+$/, 'must be an email address'),
+  HASH_KEY: matches(/^\S{43,}$/, 'is too short'),
+  API_DATABASE_PASSWORD: matches(/^[0-9a-f]{64}$/, 'must be the generated value'),
+};
+
+const problems: string[] = [];
+for (const [name, check] of Object.entries(CHECKS)) {
+  const value = env[name];
+  const problem = value ? check(value) : 'is empty';
+  if (problem) problems.push(name);
+  say(`${problem ? 'TO DO' : 'ok   '}  ${name}${problem ? ` ${problem}` : ''}`);
+}
+
+// Other people on this computer could read it otherwise. Editors sometimes reset this.
+if ((statSync(file).mode & 0o077) !== 0) {
+  chmodSync(file, 0o600);
+  say('Closed the file to other users of this computer.');
+}
+if (spawnSync('git', ['check-ignore', '-q', file], { cwd: root }).status !== 0) {
+  problems.push('git');
+  say('DANGER git does not ignore this file. Do not commit before that is fixed.');
+}
+if (problems.length > 0) process.exitCode = 1;
+else say('Everything looks right. Nothing was sent anywhere.');

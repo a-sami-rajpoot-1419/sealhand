@@ -20,6 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('storage that never answers', () => {
@@ -77,5 +78,22 @@ it('a sign-in service that is down is not reported as a wrong password', async (
   );
   await expect(identity().checkPassword('a@example.com', 'secret')).rejects.toMatchObject({
     code: 'unavailable',
+  });
+});
+
+describe('the secret key', () => {
+  it('is sent only as "apikey", since Supabase accepts nothing but tokens elsewhere', async () => {
+    const sent: Headers[] = [];
+    const user = { id: '7b0c5b0e-3a52-4a55-9f0e-0d6a4f1f8a11' };
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+      sent.push(new Headers(init.headers));
+      return Promise.resolve(Response.json({ access_token: 'of-the-visitor', user }));
+    });
+    await store.get('a/0');
+    await store.delete(['a/0']);
+    await identity().checkPassword('a@b.co', 'secret');
+    expect(sent.map((headers) => headers.get('apikey'))).toEqual(['key', 'key', 'key', 'key']);
+    const tokens = sent.map((headers) => headers.get('authorization'));
+    expect(tokens).toEqual([null, null, null, 'Bearer of-the-visitor']);
   });
 });

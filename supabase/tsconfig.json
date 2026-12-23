@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["tests", "moderate.ts"]
+  "include": ["tests", "moderate.ts", "live.ts"]
 }
