@@ -109,15 +109,18 @@ test('the email address is changed after a code sent to the new one', async ({ p
   await expect(page.getByRole('heading', { name: 'Hello, Ana.' })).toBeVisible();
 });
 
-test('nobody at the computer for 15 minutes means signed out', async ({ page }) => {
+test('nobody at the computer for 15 minutes means signed out', async ({ page, browserName }) => {
   await page.clock.install();
   await signUp(page);
   await page.clock.fastForward('14:30');
-  // Safari sends this when the page changes under a mouse that nobody touches.
-  await page.evaluate(() => {
-    const still = { bubbles: true, clientX: 5, clientY: 5 };
-    for (let i = 0; i < 2; i++) window.dispatchEvent(new PointerEvent('pointermove', still));
-  });
+  // Safari sends this when the page changes under a mouse that nobody touches. The others do not, so
+  // there it is made up. In WebKit both would look like a pointer going from one place to another.
+  if (browserName !== 'webkit') {
+    await page.evaluate(() => {
+      const still = { bubbles: true, clientX: 5, clientY: 5 };
+      for (let i = 0; i < 2; i++) window.dispatchEvent(new PointerEvent('pointermove', still));
+    });
+  }
   await page.clock.runFor(2000);
   await expect(page.getByText('Are you still there?')).toBeVisible();
   await page.getByRole('button', { name: 'Stay signed in' }).click();
