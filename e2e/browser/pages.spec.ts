@@ -87,6 +87,30 @@ test.describe('files served', () => {
   });
 });
 
+test('every page below home has a way back', async ({ page }) => {
+  for (const [path, parent] of [
+    ['/lock', 'Home'],
+    ['/benchmarks', 'Home'],
+    ['/about', 'Home'],
+    ['/receipts', 'Home'],
+    ['/without-sealhand', 'Home'],
+    ['/sign-in', 'Home'],
+    ['/help', 'Home'],
+    ['/legal', 'Home'],
+    ['/report', 'Help'],
+    ['/help/limits', 'Help'],
+    ['/legal/privacy', 'Legal'],
+  ] as const) {
+    await page.goto(path);
+    const back = page.getByRole('main').getByRole('link', { name: parent, exact: true }).first();
+    await expect(back, path).toBeVisible();
+    await back.click();
+    await expect(page, path).toHaveURL(
+      parent === 'Home' ? /:\d+\/$/ : new RegExp(`/${parent}$`, 'i'),
+    );
+  }
+});
+
 test('a finished page is taken over without being drawn again', async ({ page }) => {
   await page.addInitScript(() => {
     addEventListener('DOMContentLoaded', () => {

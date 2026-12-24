@@ -96,11 +96,11 @@ test('sending, opening and account pages are accessible', async ({ page, other }
   await check(page);
   const link = await page.getByLabel('Send this link').inputValue();
   await other.goto(link);
-  await expect(other.getByRole('button', { name: 'Open and save the file' })).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Open it' })).toBeVisible();
   await other.getByText('Report this file').click();
   await check(other);
   await other.getByLabel('Password from the sender').fill('plum kettle');
-  await other.getByRole('button', { name: 'Open and save the file' }).click();
+  await other.getByRole('button', { name: 'Open it' }).click();
   await expect(other.getByRole('heading', { name: 'Opened and saved' })).toBeVisible();
   await check(other);
   await page.getByRole('link', { name: 'My files' }).click();
@@ -108,6 +108,22 @@ test('sending, opening and account pages are accessible', async ({ page, other }
   await check(page);
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Delete account' }).click();
+  await check(page);
+});
+
+test('sending and opening a text is accessible', async ({ page, other }) => {
+  // Checks three screens in two colour schemes.
+  test.slow();
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Text' }).click();
+  await page.getByLabel('Your text').fill(`${'W'.repeat(400)}\n${'line\n'.repeat(40)}`);
+  await check(page);
+  await page.getByRole('button', { name: 'Seal and get link' }).click();
+  await other.goto(await page.getByLabel('Send this link').inputValue());
+  await other.getByRole('button', { name: 'Open it' }).click();
+  await expect(other.getByTestId('opened-text')).toBeVisible();
+  await check(other);
+  await expect(page.getByRole('heading', { name: 'It was opened', exact: true })).toBeVisible();
   await check(page);
 });
 
@@ -161,7 +177,7 @@ test('payment and receipt pages are accessible', async ({ page, other }) => {
 test('a file can be opened with only a keyboard', async ({ page, other }) => {
   const link = await sendFile(page, textFile('note.txt', 'hello'));
   await other.goto(link);
-  const open = other.getByRole('button', { name: 'Open and save the file' });
+  const open = other.getByRole('button', { name: 'Open it' });
   await expect(open).toBeVisible();
   for (let presses = 0; presses < 20; presses++) {
     if (await open.evaluate((node) => node === document.activeElement)) break;

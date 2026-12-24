@@ -178,6 +178,21 @@ test('a stranger sends to an inbox and only the owner opens it', async ({ page, 
   await expect(other.getByRole('heading', { name: /not here any more/ })).toBeVisible();
 });
 
+test('a text sent to an inbox is shown to its owner', async ({ page, other }) => {
+  await signUp(page);
+  await page.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await page.getByRole('button', { name: 'Make my inbox link' }).click();
+  await other.goto(await page.getByLabel('Your inbox link').inputValue());
+  await other.getByRole('tab', { name: 'Text' }).click();
+  await other.getByLabel('Your text').fill('The gate code is 4711.');
+  await other.getByRole('button', { name: 'Seal and send' }).click();
+  await expect(other.getByRole('heading', { name: 'Delivered' })).toBeVisible();
+  await page.getByRole('button', { name: 'Check for new files' }).click();
+  await page.getByRole('button', { name: 'Open Message.txt' }).click();
+  await expect(page.getByTestId('opened-text')).toHaveText('The gate code is 4711.');
+  await expect(other.getByText('They have opened it.')).toBeVisible();
+});
+
 test('a swapped inbox key is noticed before anything is sent', async ({ page, other }) => {
   await signUp(page);
   const link = await makeInbox(page);
@@ -196,7 +211,7 @@ test('a receipt reaches the sender, and a changed copy is caught', async ({ page
   await page.getByRole('button', { name: 'Seal and get link' }).click();
   await other.goto(await page.getByLabel('Send this link').inputValue());
   await expect(other.getByText(/The sender gets a signed receipt/)).toBeVisible();
-  await other.getByRole('button', { name: 'Open and save the file' }).click();
+  await other.getByRole('button', { name: 'Open it' }).click();
   await expect(other.getByText(/The sender now has a signed receipt/)).toBeVisible();
 
   // Publishes the log now, so that the answers do not depend on when that last happened. A saved
@@ -230,7 +245,7 @@ test('the public log can be recomputed, and a rewritten one is caught', async ({
   await chooseFile(page, textFile('log.txt', 'an entry'));
   await page.getByRole('button', { name: 'Seal and get link' }).click();
   await other.goto(await page.getByLabel('Send this link').inputValue());
-  await other.getByRole('button', { name: 'Open and save the file' }).click();
+  await other.getByRole('button', { name: 'Open it' }).click();
   await expect(other.getByText(/The sender now has a signed receipt/)).toBeVisible();
   expect((await page.request.get('/cdn-cgi/local/scheduled')).ok()).toBe(true);
 
@@ -254,7 +269,7 @@ test('the official age tool opens the saved copy', async ({ page, other }) => {
   await chooseFile(page, textFile('my report.txt', 'opened without Sealhand'));
   await page.getByRole('button', { name: 'Seal and get link' }).click();
   await other.goto(await page.getByLabel('Send this link').inputValue());
-  await other.getByRole('button', { name: 'Open and save the file' }).click();
+  await other.getByRole('button', { name: 'Open it' }).click();
   await other.getByText('Keep a locked copy that works without us').click();
   const folder = await mkdtemp(join(tmpdir(), 'sealhand-'));
   const save = async (button: string): Promise<string> => {
