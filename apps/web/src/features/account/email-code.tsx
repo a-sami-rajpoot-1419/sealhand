@@ -125,7 +125,7 @@ function EnterCode({ email, onVerified, onChangeEmail }: EnterCodeProps) {
       <div>
         <FocusHeading>Check your email</FocusHeading>
         <p className="mt-2 break-words text-muted-foreground">
-          A code is on its way to {email}. It works for 15 minutes and comes from {OPERATOR.email}.
+          A code is on its way to {email}. It works for 15 minutes. The sender is called Sealhand.
         </p>
       </div>
       <FormError message={error} />
@@ -160,7 +160,10 @@ function EnterCode({ email, onVerified, onChangeEmail }: EnterCodeProps) {
       <details className="border-t pt-4 text-sm">
         <summary className="cursor-pointer font-medium">No email after two minutes?</summary>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
-          <li>Look in your spam folder, and mark the email as wanted if it is there.</li>
+          <li>
+            Look in your spam folder for “Your Sealhand code”. The address ends in brevosend.com,
+            the service that sends our emails.
+          </li>
           <li className="break-words">Check that {email} is spelled right.</li>
           <li>Send a new code, or use another address.</li>
           <li className="break-words">
