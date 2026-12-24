@@ -1,5 +1,5 @@
 import { Eye, EyeOff } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useId, useState } from 'react';
+import { type ComponentProps, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,7 +15,14 @@ interface TextFieldProps extends Omit<ComponentProps<'input'>, 'onChange' | 'val
   action?: ReactNode;
   /** The id of something else that explains the field. */
   describedBy?: string;
+  /** The browser filled this in by itself, which it does not always tell a page. */
+  onAutofill?: (() => void) | undefined;
 }
+
+/** Read out as "required" by the field itself. */
+export const RequiredMark = () => (
+  <span aria-hidden className="text-destructive after:ml-0.5 after:content-['*']" />
+);
 
 export function TextField({
   label,
@@ -25,6 +32,8 @@ export function TextField({
   error,
   action,
   describedBy,
+  onAutofill,
+  required,
   className,
   ...props
 }: TextFieldProps) {
@@ -32,17 +41,24 @@ export function TextField({
   const note = error ?? help;
   return (
     <div>
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>
+        {label}
+        {required && <RequiredMark />}
+      </Label>
       <div className="relative mt-2">
         <Input
           {...props}
           id={id}
           value={value}
+          aria-required={required}
           aria-invalid={Boolean(error)}
           aria-describedby={cn(note && `${id}-note`, describedBy) || undefined}
           className={cn(action && 'pr-12', className)}
           onChange={(event) => {
             onValue(event.target.value);
+          }}
+          onAnimationStart={({ animationName }) => {
+            if (animationName === 'autofilled') onAutofill?.();
           }}
         />
         {action && <div className="absolute inset-y-0 right-0">{action}</div>}
@@ -66,14 +82,20 @@ interface PasswordInputProps extends PasswordFieldProps {
   onShown: (shown: boolean) => void;
 }
 
-/** Hidden until someone presses the eye. */
+/** Hidden until someone presses the eye. What is hidden cannot be copied or dragged out either. */
 export function PasswordInput({ shown, onShown, ...props }: PasswordInputProps) {
+  const refuseHidden = (event: SyntheticEvent): void => {
+    if (!shown) event.preventDefault();
+  };
   return (
     <TextField
       autoCapitalize="none"
       spellCheck={false}
       {...props}
       type={shown ? 'text' : 'password'}
+      onCopy={refuseHidden}
+      onCut={refuseHidden}
+      onDragStart={refuseHidden}
       action={
         <Button
           variant="ghost"

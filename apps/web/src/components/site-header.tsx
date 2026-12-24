@@ -1,5 +1,6 @@
 import { Moon, Sun } from 'lucide-react';
 import { Link } from 'react-router';
+import { AccountMenu } from '@/components/account-menu';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 import { useAccount } from '@/features/account/account-context';
@@ -18,7 +19,10 @@ export function SiteHeader() {
         >
           Skip to content
         </a>
-        <Link to="/" className="flex items-center gap-2.5 rounded-md text-xl font-semibold">
+        <Link
+          to={status === 'in' ? '/account' : '/'}
+          className="flex items-center gap-2.5 rounded-md text-xl font-semibold"
+        >
           <Logo className="size-9" />
           <span className="tracking-tight">Sealhand</span>
         </Link>
@@ -41,11 +45,7 @@ export function SiteHeader() {
           >
             Benchmarks
           </Link>
-          {status === 'in' && (
-            <Link to="/account" className="rounded-md px-3 py-2 text-base font-medium">
-              My files
-            </Link>
-          )}
+          {status === 'in' && <AccountMenu />}
           {status === 'out' && (
             <Link to="/sign-in" className="rounded-md px-3 py-2 text-base font-medium">
               Sign in
