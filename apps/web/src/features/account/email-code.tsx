@@ -4,6 +4,7 @@ import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
 import { TextField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
+import { OPERATOR } from '@/content/site';
 import { useTask } from '@/hooks/use-task';
 import { api } from '@/lib/api';
 
@@ -124,7 +125,7 @@ function EnterCode({ email, onVerified, onChangeEmail }: EnterCodeProps) {
       <div>
         <FocusHeading>Check your email</FocusHeading>
         <p className="mt-2 break-words text-muted-foreground">
-          We sent a code to {email}. It works for 15 minutes. If it is not there, look in spam.
+          A code is on its way to {email}. It works for 15 minutes and comes from {OPERATOR.email}.
         </p>
       </div>
       <FormError message={error} />
@@ -154,8 +155,27 @@ function EnterCode({ email, onVerified, onChangeEmail }: EnterCodeProps) {
         </Button>
       </div>
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
-        {resent && 'We sent a new code. The old one no longer works.'}
+        {resent && 'A new code is on its way. The old one no longer works.'}
       </p>
+      <details className="border-t pt-4 text-sm">
+        <summary className="cursor-pointer font-medium">No email after two minutes?</summary>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
+          <li>Look in your spam folder, and mark the email as wanted if it is there.</li>
+          <li className="break-words">Check that {email} is spelled right.</li>
+          <li>Send a new code, or use another address.</li>
+          <li className="break-words">
+            We only learn that our mail service took the email, not that it arrived. If nothing
+            helps, write to{' '}
+            <a
+              href={`mailto:${OPERATOR.email}`}
+              className="text-foreground underline underline-offset-4"
+            >
+              {OPERATOR.email}
+            </a>
+            .
+          </li>
+        </ul>
+      </details>
     </form>
   );
 }

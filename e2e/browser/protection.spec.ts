@@ -100,7 +100,7 @@ test('a whole visit talks to nobody but us', async ({ page, other, baseURL }) =>
   const link = await sendFile(page, textFile('visit.txt', 'x'), 'plum kettle');
   await other.goto(link);
   await other.getByLabel('Password from the sender').fill('plum kettle');
-  await other.getByRole('button', { name: 'Open and save the file' }).click();
+  await other.getByRole('button', { name: 'Open it' }).click();
   await expect(other.getByRole('heading', { name: 'Opened and saved' })).toBeVisible();
   expect(elsewhere).toEqual([]);
 });
@@ -134,6 +134,41 @@ test('a harmful file is reported from its page or by its link', async ({ page, o
   for (const body of bodies) expect(body).not.toContain(secret);
 });
 
+test('the key of a reported file is shared only when the reporter says so', async ({
+  page,
+  other,
+}) => {
+  const link = await sendFile(page, textFile('offer.txt', 'x'));
+  const bodies: Record<string, unknown>[] = [];
+  other.on('request', (request) => {
+    if (request.url().endsWith('/report')) {
+      bodies.push(request.postDataJSON() as Record<string, unknown>);
+    }
+  });
+  const share = other.getByLabel('Let the reviewer open this file');
+  const report = async (agree: boolean) => {
+    if (agree) await share.check();
+    await other.getByLabel('A virus or other harmful program').check();
+    await other.getByRole('button', { name: 'Send report' }).click();
+    await expect(other.getByRole('heading', { name: 'Report received' })).toBeFocused();
+  };
+  await other.goto(link);
+  await other.getByText('Report this file').click();
+  await expect(other.getByText('If you open it first')).toBeVisible();
+  await expect(share).toHaveCount(0);
+  await other.getByRole('button', { name: 'Open it' }).click();
+  await expect(other.getByRole('heading', { name: 'Opened and saved' })).toBeVisible();
+  if (!(await share.isVisible())) await other.getByText('Report this file').click();
+  await expect(share).not.toBeChecked();
+  await report(true);
+  await expect(other.getByText('A person will open the file to check it')).toBeVisible();
+  expect(bodies).toHaveLength(1);
+  expect(String(bodies[0]?.sealedKey).length).toBeGreaterThan(1500);
+  // Sealed for the reviewer: neither the link's secret nor a readable key is in it.
+  expect(JSON.stringify(bodies)).not.toContain(link.split('#')[1]);
+  expect(JSON.stringify(bodies)).not.toMatch(/AGE-SECRET-KEY/i);
+});
+
 test('a server that never answers is asked again', async ({ page, other, browserName }) => {
   test.skip(browserName !== 'chromium', 'waits half a minute, and the code is the same everywhere');
   test.slow();
@@ -144,7 +179,7 @@ test('a server that never answers is asked again', async ({ page, other, browser
     if (++asked > 1) await route.continue();
   });
   await other.goto(link);
-  await expect(other.getByRole('button', { name: 'Open and save the file' })).toBeVisible({
+  await expect(other.getByRole('button', { name: 'Open it' })).toBeVisible({
     timeout: 45_000,
   });
   expect(asked).toBe(2);
@@ -169,7 +204,7 @@ test('a file gets through a slow connection', async ({ page, browserName }) => {
     timeout: 60_000,
   });
   await page.goto(await page.getByLabel('Send this link').inputValue());
-  await page.getByRole('button', { name: 'Open and save the file' }).click();
+  await page.getByRole('button', { name: 'Open it' }).click();
   await expect(page.getByRole('heading', { name: 'Opened and saved' })).toBeVisible({
     timeout: 60_000,
   });

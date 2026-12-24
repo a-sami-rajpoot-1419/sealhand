@@ -10,11 +10,12 @@ import { formatDeadline, formatSize } from '@/lib/format';
 import { waitText } from '@/lib/explain';
 import { KeepLocked } from '@/components/keep-locked';
 import { PaymentView } from '@/features/payment/payment-view';
+import { TextView } from '@/components/text-view';
 import { ReportFile } from '@/features/report/report-form';
 import { type OpenedFile, type ReceiptState, type ReceiveState, useReceive } from './use-receive';
 
 /** The link is known to be real by now. */
-const REPORTABLE = new Set<ReceiveState['step']>(['ready', 'saved', 'payment', 'forged']);
+const REPORTABLE = new Set<ReceiveState['step']>(['ready', 'saved', 'text', 'payment', 'forged']);
 
 interface ReceivePanelProps {
   shareId: string;
@@ -27,7 +28,7 @@ export function ReceivePanel({ shareId, secretText }: ReceivePanelProps) {
     <>
       <Step {...receive} />
       {REPORTABLE.has(receive.state.step) && (
-        <ReportFile target={{ id: shareId, secret: secretText }} />
+        <ReportFile target={{ id: shareId, secret: secretText, fileKey: receive.fileKey }} />
       )}
     </>
   );
@@ -58,7 +59,8 @@ function Step({
     case 'gone':
       return (
         <Message title="This link no longer works">
-          It has expired, was already opened, or was stopped by the sender. Ask them for a new one.
+          It has expired, was already opened, was stopped by the sender, or ended after too many
+          wrong passwords. Ask them for a new one.
         </Message>
       );
     case 'unreachable':
@@ -100,16 +102,16 @@ function Step({
               style={{ width: `${Math.round(state.progress * 100)}%` }}
             />
           </div>
-          <p className="text-muted-foreground">Keep this page open until the file is saved.</p>
+          <p className="text-muted-foreground">Keep this page open until it is done.</p>
         </FileResult>
       );
     case 'interrupted':
       return (
-        <FileResult file={state.file} title="The file is not saved yet">
+        <FileResult file={state.file} title="It is not here yet">
           <FormError message={state.message} />
           <p className="text-muted-foreground">
-            Do not close or reload this page. You can still get the file here for up to 30 minutes
-            after opening the link.
+            Do not close or reload this page. You can still get it here for up to 30 minutes after
+            opening the link.
           </p>
           <Button
             onClick={() => {
@@ -133,6 +135,21 @@ function Step({
           <PaymentView payment={state.payment} />
           <ReceiptNote state={receipt} />
         </>
+      );
+    case 'text':
+      return (
+        <FileResult file={state.file} title="Here is the text">
+          <TextView text={state.text} />
+          <p className="text-muted-foreground">
+            It is only on this page. Copy it before you close the page, because the link may not
+            open again. Every character is as it was sealed.
+          </p>
+          <Button variant="secondary" onClick={saveAgain}>
+            Save it as a file
+          </Button>
+          <ReceiptNote state={receipt} />
+          <KeepLocked name={state.file.name} copy={state.copy} />
+        </FileResult>
       );
     case 'saved':
       return (
@@ -246,7 +263,7 @@ function Ready({ share, busy, error, onOpen }: ReadyProps) {
   return (
     <form onSubmit={submit} noValidate className="space-y-6">
       <div>
-        <FocusHeading>A sealed file is waiting</FocusHeading>
+        <FocusHeading>Something sealed is waiting</FocusHeading>
         <p className="mt-2 text-muted-foreground">
           About {formatSize(share.size)}. The link works for another{' '}
           {formatDeadline(share.expiresAt)}.
@@ -254,7 +271,7 @@ function Ready({ share, busy, error, onOpen }: ReadyProps) {
       </div>
       {share.opensLeft === 1 && (
         <p className="border-l-4 border-highlight pl-4">
-          This link opens once. Continue when you are on the device where you want the file.
+          This link opens once. Continue when you are on the device where you want it.
         </p>
       )}
       <FormError
@@ -279,8 +296,11 @@ function Ready({ share, busy, error, onOpen }: ReadyProps) {
         />
       )}
       <Button type="submit" size="lg" className="w-full" aria-disabled={busy}>
-        {busy ? 'Opening' : 'Open and save the file'}
+        {busy ? 'Opening' : 'Open it'}
       </Button>
+      <p className="text-sm text-muted-foreground">
+        A file goes to your downloads. A text or payment details appear on this page.
+      </p>
       {share.receipt && (
         <p className="text-sm text-muted-foreground">
           The sender gets a signed receipt with the time you open it. It does not include your name

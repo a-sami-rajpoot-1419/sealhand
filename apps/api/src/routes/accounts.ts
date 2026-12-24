@@ -332,7 +332,7 @@ export const accounts = new Hono<AppEnv>()
             created_at: Date;
             expires_at: Date;
           }[]
-        >`select * from api.list_shares(${session}, ${before}, ${PAGE})`,
+        >`select * from api.list_sent(${session}, ${before}, ${PAGE})`,
     );
     const shares = rows.map((row) => ({
       id: row.id,

@@ -7,12 +7,13 @@ import { PasswordField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Working } from '@/components/working';
+import { NewPasswordField } from '@/features/password/new-password-field';
+import { passwordProblem } from '@/features/password/password-rules';
 import { runCrypto, WorkerError } from '@/lib/crypto-client';
 import { saveBlob, type StreamedDownload, streamedDownload } from '@/lib/download';
 import { explain } from '@/lib/explain';
 
 type Mode = 'lock' | 'unlock';
-const MIN_PASSWORD = 8;
 
 const TEXT = {
   lock: {
@@ -116,10 +117,10 @@ function LocalForm({ mode }: { mode: Mode }) {
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
     if (!file) return;
-    if (password.length < (mode === 'lock' ? MIN_PASSWORD : 1)) {
-      setProblem(
-        mode === 'lock' ? `Use at least ${MIN_PASSWORD} characters.` : 'Enter the password.',
-      );
+    const found =
+      mode === 'lock' ? passwordProblem(password, 'link') : password ? null : 'Enter the password.';
+    if (found) {
+      setProblem(found);
       input.current?.focus();
       return;
     }
@@ -130,6 +131,17 @@ function LocalForm({ mode }: { mode: Mode }) {
     setFile(null);
     setPassword('');
     setState({ step: 'choosing', error: null });
+  };
+
+  const field = {
+    ref: input,
+    label: 'Password',
+    value: password,
+    error: problem,
+    onValue: (value: string) => {
+      setPassword(value);
+      setProblem(null);
+    },
   };
 
   if (state.step === 'working') {
@@ -161,22 +173,15 @@ function LocalForm({ mode }: { mode: Mode }) {
       {file ? (
         <>
           <ChosenFile file={file} onRemove={clear} />
-          <PasswordField
-            ref={input}
-            label="Password"
-            autoComplete="off"
-            value={password}
-            error={problem}
-            help={
-              mode === 'lock'
-                ? 'Three or four random words work well. It cannot be recovered if you lose it.'
-                : undefined
-            }
-            onValue={(value) => {
-              setPassword(value);
-              setProblem(null);
-            }}
-          />
+          {mode === 'lock' ? (
+            <NewPasswordField
+              {...field}
+              kind="link"
+              help="It cannot be recovered if you lose it."
+            />
+          ) : (
+            <PasswordField {...field} autoComplete="off" />
+          )}
           <Button type="submit" size="lg" className="w-full">
             {text.button}
           </Button>

@@ -7,6 +7,19 @@ import { type Label, openLabel } from './label';
 
 export type Share = ListSharesResponse['shares'][number];
 
+const REFRESH_MS = 30_000;
+
+/** Puts the newest page over what is shown, and returns the same list when nothing changed. */
+function merge(list: Share[], newest: Share[]): Share[] {
+  const fresh = new Map(newest.map((share) => [share.id, share]));
+  const known = new Set(list.map(({ id }) => id));
+  const next = [
+    ...newest.filter(({ id }) => !known.has(id)),
+    ...list.map((share) => fresh.get(share.id) ?? share),
+  ];
+  return JSON.stringify(next) === JSON.stringify(list) ? list : next;
+}
+
 export function useShares() {
   const { account, expire } = useAccount();
   const [shares, setShares] = useState<Share[] | null>(null);
@@ -39,6 +52,32 @@ export function useShares() {
       controller.abort();
     };
   }, [attempt, fail]);
+
+  // Links are opened and end while this page is being looked at.
+  const watching = shares?.some(({ state }) => state === 'ready') ?? false;
+  useEffect(() => {
+    if (!watching) return;
+    const controller = new AbortController();
+    const refresh = (): void => {
+      if (document.hidden) return;
+      api.listShares(null, controller.signal).then(
+        ({ shares: newest }) => {
+          setShares((list) => list && merge(list, newest));
+        },
+        (failure: unknown) => {
+          // A missed refresh is tried again soon. Only an ended session needs an answer now.
+          if (failure instanceof AppError && failure.code === 'unauthenticated') expire();
+        },
+      );
+    };
+    const timer = setInterval(refresh, REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [watching, expire]);
 
   useEffect(() => {
     if (!account || !shares) return;

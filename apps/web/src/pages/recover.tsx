@@ -10,8 +10,8 @@ import { Button } from '@/components/ui/button';
 import { recoverAccount } from '@/features/account/account-actions';
 import { useAccount } from '@/features/account/account-context';
 import { EmailCode } from '@/features/account/email-code';
-import { NewPasswordField } from '@/features/account/new-password-field';
-import { passwordProblem } from '@/features/account/password-rules';
+import { NewPasswordField } from '@/features/password/new-password-field';
+import { passwordProblem } from '@/features/password/password-rules';
 import { useTask } from '@/hooks/use-task';
 import { explain } from '@/lib/explain';
 
@@ -23,6 +23,7 @@ export function RecoverPage() {
     <>
       <PageMeta path="/recover" />
       <Hero
+        back={{ to: '/sign-in', label: 'Sign in' }}
         title="Get back into your account."
         lead="You need your email and the recovery key you saved when you signed up. Everything in your account stays as it was."
       >
@@ -72,7 +73,7 @@ function ResetForm({ email }: { email: string }) {
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    const weak = passwordProblem(password, email);
+    const weak = passwordProblem(password, 'account', email);
     if (!recoveryKey.trim() || weak) {
       setProblems({
         ...(!recoveryKey.trim() && { key: 'Enter your recovery key.' }),
@@ -116,6 +117,8 @@ function ResetForm({ email }: { email: string }) {
       <NewPasswordField
         ref={passwordInput}
         label="New password"
+        kind="account"
+        email={email}
         value={password}
         error={problems.password ?? null}
         onValue={(value) => {

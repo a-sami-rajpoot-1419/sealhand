@@ -25,14 +25,14 @@ export const LEGAL: readonly LegalDocument[] = [
         title: 'Who we are',
         body: [
           'Sealhand is run by {name}, an independent developer in {country}. It is not a company. You can write to {email}. "We" means {name}, and "you" means the person using Sealhand.',
-          'By sending a file or making an account you agree to these terms and to the [acceptable use rules](/legal/acceptable-use). If you use Sealhand for an organisation, you confirm that you may agree for it.',
+          'By sending something or making an account you agree to these terms and to the [acceptable use rules](/legal/acceptable-use). If you use Sealhand for an organisation, you confirm that you may agree for it.',
         ],
       },
       {
         title: 'What Sealhand does',
         body: [
-          'Sealhand encrypts files and payment details in your browser, stores the encrypted copy for a limited time and gives you a link. It is free, and the limits are listed on the [limits page](/help/limits).',
-          'We never receive your files in readable form, your password, your recovery key or the keys to your files. This has a consequence you accept by using Sealhand: if you lose them, we cannot get your data back.',
+          'Sealhand encrypts files, texts and payment details in your browser, stores the encrypted copy for a limited time and gives you a link. It is free, and the limits are listed on the [limits page](/help/limits).',
+          'We never receive your files in readable form, your password, your recovery key or the keys to your files. There is one exception: someone who can open a file and reports it may choose to give us the key of that one file. This has a consequence you accept by using Sealhand: if you lose them, we cannot get your data back.',
         ],
       },
       {
@@ -67,7 +67,7 @@ export const LEGAL: readonly LegalDocument[] = [
       {
         title: 'When we can stop a file or an account',
         body: [
-          'We can stop a link and block its sender when it breaks the acceptable use rules, when the law requires it, or when it puts the service or other people at risk. How that works, and how to object, is described under [reports and takedowns](/legal/takedown).',
+          'We can stop a link, and block its sender after checking the file, when it breaks the acceptable use rules, when the law requires it, or when it puts the service or other people at risk. How that works, and how to object, is described under [reports and takedowns](/legal/takedown).',
           'You can stop any link yourself and delete your account at any time in Settings.',
         ],
       },
@@ -124,7 +124,7 @@ export const LEGAL: readonly LegalDocument[] = [
       {
         title: 'What happens',
         body: [
-          'Files are encrypted before they reach us, so we cannot check them. We act on reports. When a report holds up, we stop the link and block the sender: for 7 days the first time, for 30 days the second time, and an account for a year from the third time.',
+          'Files are encrypted before they reach us, so we cannot check them by ourselves. We act on reports. When a report holds up, we stop the link. We block a sender only after a person has opened the file and seen that it breaks these rules, which needs a report that shares its key: for 7 days the first time, for 30 days the second time, and an account for a year from the third time.',
           'If you received something harmful, [report it](/report).',
         ],
       },
@@ -146,11 +146,12 @@ export const LEGAL: readonly LegalDocument[] = [
         body: [
           'Your browser encrypts these before anything is sent. We store some of them, but only in a form we cannot read:',
           [
-            'Your files, their names and their types.',
+            'Your files and texts, their names and their types.',
             'Payment details, and the payees you confirmed.',
             'The labels in your history, and messages sent to your inbox.',
             'Your password and your recovery key. These never reach us at all.',
           ],
+          'There is one exception. Someone who can open a file, such as the person you sent it to, may report it and choose to give us its key. A person can then open that one file to check the report. We cannot open any other file with that key.',
         ],
       },
       {
@@ -159,11 +160,12 @@ export const LEGAL: readonly LegalDocument[] = [
           [
             'Your email address, if you make an account: until you delete the account. An address that never becomes an account is deleted about a day after its last use.',
             'About each file: its size, when it was sent, when it expires, how often it was opened and whether it has a password. Without an account this is deleted about a day after the file. With an account it stays in your history until you delete the account.',
-            'The encrypted files: until they expire, reach their number of openings, or you stop them. They are then deleted, normally within an hour.',
+            'The encrypted files: until they expire, reach their number of openings, or you stop them. They are then deleted, normally within an hour. A file that was reported together with its key is kept until we have checked it, at most 7 days after the report.',
             'Receipts for files sent from an account: until you delete the account. A public log keeps a fingerprint of each receipt for good. It contains no name, address or file, and cannot be turned back into one.',
             'Your sign-in: 14 days, or until you sign out.',
             'Your network address: not stored as it is. We turn it into a code with a secret key, to limit abuse, and delete that code after about 2 days.',
-            'Reports about harmful files, with your email address if you give one: 180 days.',
+            'Reports about harmful files, with your email address if you give one: 180 days. The key of the reported file, if you share it: until we have checked the file, at most 7 days.',
+            'A copy of a reported file that we opened to check it: only on the computer of the person who checks it, until the report is decided.',
             'Blocked senders, as a code made from the network or email address: until 90 days after the block ends.',
             'Which version of the terms you accepted, and when: until you delete the account.',
           ],
@@ -185,7 +187,7 @@ export const LEGAL: readonly LegalDocument[] = [
         title: 'Who else handles it',
         body: [
           'We use a few companies to run Sealhand. The [list of subprocessors](/legal/subprocessors) says who they are, what they do and what they can see. Some are based in the United States. Where your law requires it, transfers are covered by the standard contract clauses in our agreements with them.',
-          'If an authority demands data, we can only hand over what is listed on this page. We have no key to your files.',
+          'If an authority demands data, we can only hand over what is listed on this page. We have no key to your files, except for a file whose key was shared in a report that we have not finished checking.',
         ],
       },
       {
@@ -241,8 +243,8 @@ export const LEGAL: readonly LegalDocument[] = [
       {
         title: 'Report a file',
         body: [
-          'Use the [report form](/report), or the "Report this file" button where you received it. We need the link and a reason. Your browser removes the secret part of the link before sending, so we still cannot open the file.',
-          'Because we cannot look inside, tell us what you saw and how you know.',
+          'Use the [report form](/report), or the "Report this file" button where you received it. We need the link and a reason. Your browser removes the secret part of the link before sending, so a report alone does not let us open the file.',
+          'If you have opened the file, you can also choose to let us check it. Your browser then sends the key of that one file, sealed so that only the person who handles reports can use it. We keep the locked file for this until it is checked, at most 7 days. If you do not share the key, tell us what you saw and how you know.',
         ],
       },
       {
@@ -260,13 +262,14 @@ export const LEGAL: readonly LegalDocument[] = [
       {
         title: 'What we do',
         body: [
-          'A person reads every report. If it holds up, the link stops at once, the file is deleted and the sender is blocked. If you gave an email address, we may write back with a question or the result.',
+          'A person reads every report. If it holds up, the link stops at once and the file is deleted. We block the sender only after a person has opened the file and seen that it breaks the [rules](/legal/acceptable-use), because anyone can claim something about a file that we cannot see. If you gave an email address, we may write back with a question or the result.',
         ],
       },
       {
         title: 'If your file was removed',
         body: [
           'Your history shows such a file as "Removed after a report". If you think this was a mistake, write to {email} within 6 months and say why. A person looks at it again.',
+          'If we blocked you and you think that is wrong, write to the same address. We look at the decision again, and end the block if it was a mistake.',
           'Reports that are knowingly false can also lead to a block.',
         ],
       },

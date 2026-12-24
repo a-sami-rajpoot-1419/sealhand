@@ -1,8 +1,20 @@
 import { execFile } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  encryptFile,
+  generateKeyPair,
+  type KeyPair,
+  sealReportKey,
+  TEXT_TYPE,
+} from '@sealhand/crypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDatabase, type TestDatabase } from './database.ts';
 
 const MB = 1024 * 1024;
@@ -75,14 +87,36 @@ const report = (id: string, options: Report = {}) =>
     ${options.session ?? null}, ${h(options.reporter ?? randomUUID())}, 'malware',
     ${options.details ?? null}, null)`;
 
+/** What the operator's own settings hold, for the commands that need more than the database. */
+let operator: Record<string, string> = {};
+
+// Every command is a program of its own, and some tests start a dozen.
+vi.setConfig({ testTimeout: 30_000 });
+
 async function moderate(...args: string[]): Promise<string> {
   const { stdout } = await promisify(execFile)(
     process.execPath,
     [fileURLToPath(new URL('../moderate.ts', import.meta.url)), ...args],
-    { env: { ...process.env, ADMIN_DATABASE_URL: db.adminUrl } },
+    { env: { ...process.env, ADMIN_DATABASE_URL: db.adminUrl, ...operator } },
   );
   return stdout;
 }
+
+const markReviewed = (ids: string[]) =>
+  db.admin`update app.abuse_reports set reviewed_at = now() where share_id = any(${ids})`;
+
+/** Marks a file as opened by the operator, without needing its stored copy. */
+async function check(id: string): Promise<void> {
+  await shareKey(id, Buffer.from('sealed key'));
+  await markReviewed([id]);
+}
+
+const shareKey = (id: string, key: Buffer, reporter: string = randomUUID()) =>
+  db.api`select api.report_share(${id}, ${h(`link ${id}`)}, null, ${h(reporter)}, 'malware', null,
+    null, ${key})`;
+
+const due = async (): Promise<string[]> =>
+  (await db.api<{ id: string }[]>`select id from api.expired_shares(100)`).map(({ id }) => id);
 
 const endBlocks = () => db.admin`update app.blocks set blocked_until = now() - interval '1 second'`;
 
@@ -179,17 +213,28 @@ describe('the moderation command', () => {
     expect((await open(id)).status).toBe('ok');
   });
 
-  it('takes a file down at once and blocks its sender for longer each time', async () => {
+  it('takes a file down at once, but blocks nobody before someone has opened it', async () => {
+    const network = randomUUID();
+    const id = await send({ network });
+    const { grant } = await open(id);
+    await report(id);
+    await expect(moderate('block', id)).rejects.toThrow('take it down first');
+    await moderate('takedown', `https://sealhand.example/s/${id}#secret`);
+    expect((await open(id)).status).toBe('gone');
+    await fails(db.api`select api.use_grant(${id}, ${grant}, 0, ${h('reader')})`, 'SH404');
+    await expect(moderate('block', id)).rejects.toThrow('open the file');
+    await reserve(newId(), { network });
+  });
+
+  it('blocks a sender for longer each time, and once per file', async () => {
     const network = randomUUID();
     const days: number[] = [];
     for (let strike = 0; strike < 3; strike++) {
       const id = await send({ network });
-      const { grant } = await open(id);
-      await report(id);
-      await moderate('takedown', `https://sealhand.example/s/${id}#secret`);
+      await check(id);
       await moderate('takedown', id);
-      expect((await open(id)).status).toBe('gone');
-      await fails(db.api`select api.use_grant(${id}, ${grant}, 0, ${h('reader')})`, 'SH404');
+      await moderate('block', id);
+      await moderate('block', id);
       await fails(reserve(newId(), { network }), 'SH451');
       const [row] = await db.admin<{ days: number }[]>`
         select round(extract(epoch from blocked_until - now()) / 86400)::integer as days
@@ -204,7 +249,9 @@ describe('the moderation command', () => {
   it('keeps blocking someone who deletes their account and starts again', async () => {
     const first = await newUser('mallory');
     const id = await send({ session: first.session });
+    await check(id);
     await moderate('takedown', id);
+    await moderate('block', id);
     const [listed] = await db.api`select state from api.list_shares(${first.session}, null, 10)`;
     expect(listed?.state).toBe('removed');
     await db.admin`delete from auth.users where id = ${first.id}`;
@@ -213,16 +260,36 @@ describe('the moderation command', () => {
     await reserve(newId(), { session: (await newUser()).session });
 
     const subject = h('mallory').toString('hex');
-    expect(await moderate('blocks')).toContain(subject);
+    const blocks = await moderate('blocks');
+    expect(blocks).toContain(subject);
+    expect(blocks).toContain(`file ${id}`);
     expect(await moderate('unblock', subject)).toContain('Unblocked');
     await reserve(newId(), { session: second.session });
+  });
+
+  it('lifts every block that one file led to, for someone who objects', async () => {
+    const { session } = await newUser();
+    const network = randomUUID();
+    const id = await send({ session, network });
+    await check(id);
+    await moderate('takedown', id);
+    await moderate('block', id);
+    await fails(reserve(newId(), { session }), 'SH451');
+    await fails(reserve(newId(), { network }), 'SH451');
+    expect(await moderate('unblock', id)).toContain('Unblocked');
+    expect(await moderate('unblock', id)).toContain('not blocked');
+    await reserve(newId(), { session });
+    await reserve(newId(), { network });
   });
 
   it('blocks an account for a year from the third time', async () => {
     const { session } = await newUser('repeat');
     const days: number[] = [];
     for (let strike = 0; strike < 3; strike++) {
-      await moderate('takedown', await send({ session }));
+      const id = await send({ session });
+      await check(id);
+      await moderate('takedown', id);
+      await moderate('block', id);
       const [row] = await db.admin<{ days: number }[]>`
         select round(extract(epoch from blocked_until - now()) / 86400)::integer as days
         from app.blocks where subject = ${h('repeat')}`;
@@ -236,6 +303,116 @@ describe('the moderation command', () => {
   it('refuses anything that is not a file id', async () => {
     await expect(moderate('takedown', "' or true --")).rejects.toThrow('22-character');
     await expect(moderate('takedown', newId())).rejects.toThrow('no such share');
+  });
+});
+
+describe('a reported file whose key was shared', () => {
+  const consume = async (id: string) => {
+    await db.admin`update app.shares set state = 'consumed' where id = ${id}`;
+  };
+
+  it('is kept until someone has checked it, even when its sender stops it', async () => {
+    const id = await send();
+    await shareKey(id, randomBytes(100));
+    await consume(id);
+    expect(await due()).not.toContain(id);
+    await db.api`select api.revoke_share(${id}, ${h('manage')}, null)`;
+    expect((await open(id)).status).toBe('gone');
+    expect(await due()).not.toContain(id);
+    await markReviewed([id]);
+    expect(await due()).toContain(id);
+  });
+
+  it('is not kept after a dismissal, after 7 days, or without a key', async () => {
+    const [dismissed, old, plain] = [await send(), await send(), await send()];
+    await shareKey(dismissed, randomBytes(100));
+    await shareKey(old, randomBytes(100));
+    await report(plain);
+    for (const id of [dismissed, old, plain]) await consume(id);
+    await moderate('dismiss', dismissed);
+    await db.admin`update app.abuse_reports set held_until = now() where share_id = ${old}`;
+    expect(await due()).toEqual(expect.arrayContaining([dismissed, old, plain]));
+    await db.api`select api.prune()`;
+    const rows = await db.admin`
+      select 1 from app.abuse_reports where share_id in (${dismissed}, ${old}) and sealed_key is not null`;
+    expect(rows).toHaveLength(0);
+  });
+
+  it('can get its key in a second report, but nobody can replace a key', async () => {
+    const id = await send();
+    const [first, second] = [randomBytes(100), randomBytes(100)];
+    await report(id, { reporter: 'cleo' });
+    await shareKey(id, first, 'cleo');
+    await shareKey(id, second, 'cleo');
+    const rows = await db.admin<{ sealed_key: Buffer }[]>`
+      select sealed_key from app.abuse_reports where share_id = ${id}`;
+    expect(rows.map((row) => row.sealed_key.equals(first))).toEqual([true]);
+  });
+
+  it('cannot fill the storage together with others', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const id = await send({ size: 24 * MB });
+      await shareKey(id, randomBytes(100));
+      ids.push(id);
+    }
+    const rows = await db.admin`
+      select 1 from app.abuse_reports where share_id = any(${ids}) and held_until is not null`;
+    expect(rows).toHaveLength(4);
+    await markReviewed(ids);
+    await db.admin`update app.shares set state = 'revoked' where id = any(${ids})`;
+    for (const id of ids) await db.api`select api.confirm_deleted(${id})`;
+  });
+
+  it('is opened by the operator, and only with a key that fits', async () => {
+    const reviewer = await generateKeyPair();
+    const owner: KeyPair = await generateKeyPair();
+    const text = 'Pay here\u001b[2J now';
+    const info = { name: 'bad\u202ename.txt', type: TEXT_TYPE };
+    const sealed = await encryptFile(new Blob([text]).stream(), info, owner.recipient);
+    const body = Buffer.from(await new Response(sealed.stream).arrayBuffer());
+
+    const asked: string[] = [];
+    const storage = createServer((request, response) => {
+      asked.push(`${request.url ?? ''} ${String(request.headers.apikey)}`);
+      response.end(body);
+    });
+    await new Promise<void>((resolve) => storage.listen(0, '127.0.0.1', resolve));
+    const folder = await mkdtemp(join(tmpdir(), 'review-'));
+    operator = {
+      REVIEW_FOLDER: folder,
+      REPORT_KEY: reviewer.identity,
+      SUPABASE_URL: `http://127.0.0.1:${(storage.address() as AddressInfo).port}`,
+      SUPABASE_SECRET_KEY: 'test-key',
+    };
+    try {
+      const id = await send({ size: body.length });
+      await db.admin`update app.shares set sealed_metadata = ${Buffer.from(await sealed.metadata)}
+        where id = ${id}`;
+      const wrong = await sealReportKey(id, (await generateKeyPair()).identity, reviewer.recipient);
+      const moved = await sealReportKey(newId(), owner.identity, reviewer.recipient);
+      await shareKey(id, Buffer.from(wrong));
+      await shareKey(id, Buffer.from(moved));
+      expect(await moderate('reports')).toContain('shared, so "open" works');
+      await expect(moderate('open', id)).rejects.toThrow('No shared key opens this file');
+      expect(asked).toEqual([]);
+
+      const right = await sealReportKey(id, owner.identity, reviewer.recipient);
+      await shareKey(id, Buffer.from(right));
+      const shown = await moderate('open', id);
+      expect(shown).toContain('bad?name.txt');
+      expect(shown).toContain('Pay here?[2J now');
+      expect(asked).toEqual([`/storage/v1/object/authenticated/ciphertext/${id}/0 test-key`]);
+      const path = join(folder, `${id}.suspect`);
+      expect(await readFile(path, 'utf8')).toBe(text);
+      expect((await stat(path)).mode & 0o777).toBe(0o600);
+      await moderate('takedown', id);
+      expect(await moderate('block', id)).toContain('They can object');
+    } finally {
+      operator = {};
+      storage.close();
+      await rm(folder, { recursive: true });
+    }
   });
 });
 

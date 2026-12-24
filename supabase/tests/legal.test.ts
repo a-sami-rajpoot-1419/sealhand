@@ -1,9 +1,9 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { CURRENT_AGREEMENTS as NOW } from '@sealhand/shared';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createDatabase, type TestDatabase } from './database.ts';
 
 const h = (text: string): Buffer => createHash('sha256').update(text).digest();
-const NOW = { terms: '2026-12-24', 'acceptable-use': '2026-12-23' };
 
 let db: TestDatabase;
 beforeAll(async () => {

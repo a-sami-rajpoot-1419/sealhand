@@ -52,6 +52,12 @@ const MORE = [
     to: '/without-sealhand',
     action: 'Open files without us',
   },
+  {
+    title: 'See the numbers, also where we lose',
+    text: 'We measured Sealhand against other encryption tools on the same computer, and publish the times, the memory and the commands to repeat it.',
+    to: '/benchmarks',
+    action: 'See the benchmarks',
+  },
 ];
 
 export function HomePage() {
@@ -61,7 +67,7 @@ export function HomePage() {
       <Hero
         size="large"
         title="Send files only they can open."
-        lead="Sealhand locks your file on your own device and gives you a link. We store the locked copy and never hold the key."
+        lead="Sealhand locks your file or text on your own device and gives you a link. We store the locked copy and never hold the key."
       >
         <SendPanel />
       </Hero>

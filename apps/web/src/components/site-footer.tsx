@@ -15,7 +15,7 @@ const GROUPS = [
     links: [
       ['/help', 'All questions'],
       ['/help/encryption', 'Who can see your files'],
-      ['/benchmarks', 'How fast it is'],
+      ['/benchmarks', 'Benchmarks'],
       ['/report', 'Report a file'],
       ['/about', 'Who makes Sealhand'],
     ],

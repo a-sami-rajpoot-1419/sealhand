@@ -2,6 +2,7 @@ import { email as emailSchema } from '@sealhand/shared';
 import { type SubmitEvent, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { FormError } from '@/components/form-error';
+import { HOME } from '@/components/back-link';
 import { Hero } from '@/components/hero';
 import { PageMeta } from '@/components/page-meta';
 import { PasswordField, TextField } from '@/components/text-field';
@@ -43,6 +44,7 @@ export function SignInPage() {
     <>
       <PageMeta path="/sign-in" />
       <Hero
+        back={HOME}
         title="Welcome back."
         lead="Your password unlocks your account on this device. It is never sent to us."
       >

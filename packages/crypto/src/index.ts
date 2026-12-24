@@ -21,4 +21,7 @@ export * from './link.ts';
 export * from './password-file.ts';
 export * from './payment.ts';
 export * from './receipt.ts';
+export * from './report.ts';
 export * from './sign.ts';
+export * from './suggest.ts';
+export * from './text.ts';

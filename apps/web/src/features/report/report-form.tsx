@@ -1,5 +1,11 @@
-import { parseSecret } from '@sealhand/crypto';
-import { REPORT_LIMITS, type ReportReason, type ReportRequest, shareId } from '@sealhand/shared';
+import { parseSecret, sealReportKey, toBase64Url } from '@sealhand/crypto';
+import {
+  REPORT_LIMITS,
+  REPORT_RECIPIENT,
+  type ReportReason,
+  type ReportRequest,
+  shareId,
+} from '@sealhand/shared';
 import { type SubmitEvent, useId, useRef, useState } from 'react';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
@@ -22,6 +28,8 @@ const REASONS: Record<ReportReason, string> = {
 export interface ReportTarget {
   id: string;
   secret: string | null;
+  /** Opens this one file. Null before it was opened, and never sent unless the reporter agrees. */
+  fileKey: string | null;
 }
 
 function readLink(text: string): ReportTarget | null {
@@ -29,7 +37,7 @@ function readLink(text: string): ReportTarget | null {
     const { pathname, hash } = new URL(text.trim());
     const id = shareId.parse(/^\/s\/([^/]+)$/.exec(pathname)?.[1]);
     parseSecret(hash);
-    return { id, secret: hash };
+    return { id, secret: hash, fileKey: null };
   } catch {
     // Whatever is wrong with it, the answer is the same: copy the whole link again.
     return null;
@@ -48,6 +56,7 @@ export function ReportForm({ target }: ReportFormProps) {
   const [details, setDetails] = useState('');
   const [contact, setContact] = useState('');
   const [problem, setProblem] = useState<'link' | 'reason' | null>(null);
+  const [shareKey, setShareKey] = useState(false);
   const [sent, setSent] = useState(false);
   const { busy, error, run } = useTask();
   const linkInput = useRef<HTMLInputElement>(null);
@@ -58,8 +67,9 @@ export function ReportForm({ target }: ReportFormProps) {
       <div>
         <FocusHeading>Report received</FocusHeading>
         <p className="mt-2 text-muted-foreground">
-          We will look at it and stop the link if it breaks our rules. We cannot see inside the
-          file, so what you wrote is what we go by.
+          {shareKey
+            ? 'A person will open the file to check it, and stop the link if it breaks our rules. We delete our copy after that, or after 7 days.'
+            : 'We will look at it and stop the link if it breaks our rules. We cannot see inside the file, so what you wrote is what we go by.'}
         </p>
       </div>
     );
@@ -87,6 +97,10 @@ export function ReportForm({ target }: ReportFormProps) {
       if (file.secret !== null) {
         const keys = await runCrypto('linkKeys', { secret: parseSecret(file.secret) });
         report.linkToken = keys.linkToken;
+      }
+      if (shareKey && file.fileKey !== null) {
+        const sealed = await sealReportKey(file.id, file.fileKey, REPORT_RECIPIENT);
+        report.sealedKey = toBase64Url(sealed);
       }
       await api.reportFile(file.id, report);
       setSent(true);
@@ -154,6 +168,36 @@ export function ReportForm({ target }: ReportFormProps) {
           We can read this form. Do not paste passwords or keys here.
         </p>
       </div>
+      {target && target.fileKey !== null && (
+        <div className="flex items-start gap-3">
+          <input
+            id={`${id}-key`}
+            type="checkbox"
+            className="mt-1 size-4 shrink-0 accent-primary"
+            checked={shareKey}
+            aria-describedby={`${id}-key-note`}
+            onChange={(event) => {
+              setShareKey(event.target.checked);
+            }}
+          />
+          <div>
+            <label htmlFor={`${id}-key`} className="font-medium">
+              Let the reviewer open this file
+            </label>
+            <p id={`${id}-key-note`} className="mt-1 text-sm text-muted-foreground">
+              Sends the key of this file only, sealed so that nobody but the person who checks
+              reports can use it. We can then see what is wrong, and only then block the sender. We
+              keep the locked file for up to 7 days for this.
+            </p>
+          </div>
+        </div>
+      )}
+      {target?.fileKey === null && (
+        <p className="text-sm text-muted-foreground">
+          If you open it first, you can also let us check the file itself. Do not do that when you
+          think it could harm your device.
+        </p>
+      )}
       <TextField
         label="Your email (optional)"
         type="email"

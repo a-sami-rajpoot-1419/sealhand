@@ -1,13 +1,13 @@
 import { chooseFile, contentOf, expect, nameOf, sendFile, test, textFile } from './fixtures.ts';
 
-const OPEN = { name: 'Open and save the file' };
+const OPEN = { name: 'Open it' };
 
 test('a file with a password reaches the other person once', async ({ page, other }) => {
   const text = 'Tax return, final.\n'.repeat(5000);
   const link = await sendFile(page, textFile('Tax return 2026 ✓.txt', text), 'plum kettle');
 
   await other.goto(link);
-  await expect(other.getByRole('heading', { name: 'A sealed file is waiting' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'Something sealed is waiting' })).toBeVisible();
   expect(other.url(), 'the key leaves the address bar').not.toContain('#');
   await other.reload();
   await expect(other.getByText('This link opens once')).toBeVisible();
@@ -45,7 +45,7 @@ test('a dropped connection does not lose the file', async ({ page, other }) => {
   await expect(other.getByRole('button', OPEN)).toBeVisible();
   await other.route('**/parts/*', (route) => route.abort());
   await other.getByRole('button', OPEN).click();
-  const heading = other.getByRole('heading', { name: 'The file is not saved yet' });
+  const heading = other.getByRole('heading', { name: 'It is not here yet' });
   await expect(heading).toBeVisible({ timeout: 30_000 });
 
   await other.unroute('**/parts/*');
@@ -110,4 +110,111 @@ test('full storage is explained and nothing typed is lost', async ({ page }) => 
   await page.getByRole('button', { name: 'Seal and get link' }).click();
   await expect(page.getByRole('alert')).toContainText('storage is full', { timeout: 30_000 });
   await expect(page.getByLabel('1 hour')).toBeChecked();
+});
+
+test('a text is shown on the page, and the sender sees that it was opened', async ({
+  page,
+  other,
+}) => {
+  const text = 'Wi-Fi: <b>harbour</b> & "lamp"\n\n  second line ✓';
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Text' }).click();
+  await page.getByRole('button', { name: 'Seal and get link' }).click();
+  await expect(page.getByText('Type or paste something first.')).toBeVisible();
+  const entry = page.getByLabel('Your text');
+  await expect(entry).toBeFocused();
+  await entry.fill(text);
+  // A look at the other tab loses nothing.
+  await page.getByRole('tab', { name: 'File' }).click();
+  await page.getByRole('tab', { name: 'Text' }).click();
+  await expect(entry).toHaveValue(text);
+  await page.getByRole('button', { name: 'Seal and get link' }).click();
+  await expect(page.getByRole('heading', { name: 'Sealed and ready' })).toBeFocused();
+  await expect(page.getByText('Not opened yet. This page')).toBeVisible();
+
+  let downloads = 0;
+  other.on('download', () => downloads++);
+  await other.goto(await page.getByLabel('Send this link').inputValue());
+  await expect(other.getByRole('button', OPEN)).toBeVisible();
+  await expect(other.getByTestId('opened-text')).toHaveCount(0);
+  await other.getByRole('button', OPEN).click();
+  await expect(other.getByRole('heading', { name: 'Here is the text' })).toBeFocused();
+  expect(await other.getByTestId('opened-text').evaluate((node) => node.textContent)).toBe(text);
+  await expect(other.getByTestId('opened-text').locator('b')).toHaveCount(0);
+  expect(downloads).toBe(0);
+  const [download] = await Promise.all([
+    other.waitForEvent('download'),
+    other.getByRole('button', { name: 'Save it as a file' }).click(),
+  ]);
+  expect(nameOf(download)).toBe('Message.txt');
+  expect((await contentOf(download)).toString()).toBe(text);
+
+  await expect(page.getByRole('heading', { name: 'It was opened', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop this link' })).toHaveCount(0);
+  await expect(page.getByLabel('Send this link')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Send a new one' }).click();
+  await expect(page.getByRole('tab', { name: 'Text' })).toBeVisible();
+  await expect(entry).toHaveValue('');
+});
+
+test('a shown text is copied with one button', async ({ page, other, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test read the clipboard');
+  await other.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Text' }).click();
+  await page.getByLabel('Your text').fill('line one\nline two');
+  await page.getByRole('button', { name: 'Seal and get link' }).click();
+  await other.goto(await page.getByLabel('Send this link').inputValue());
+  await other.getByRole('button', OPEN).click();
+  await other.getByTestId('opened-text').hover();
+  const copy = other.getByRole('button', { name: 'Copy the text' });
+  await expect(copy).toHaveCSS('opacity', '1');
+  await copy.click();
+  await expect(other.getByText('Copied.')).toBeVisible();
+  expect(await other.evaluate(() => navigator.clipboard.readText())).toBe('line one\nline two');
+});
+
+test('a link that opens more than once keeps its timer until it ends', async ({ page, other }) => {
+  await page.goto('/');
+  await chooseFile(page, textFile('note.txt', 'hello'));
+  await page.getByLabel('Open once').click();
+  await page.getByRole('button', { name: 'Seal and get link' }).click();
+  await other.goto(await page.getByLabel('Send this link').inputValue());
+  await other.getByRole('button', OPEN).click();
+  await expect(page.getByText('Opened once. This page')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop this link' })).toBeVisible();
+  await page.route('**/status', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as object;
+    return route.fulfill({ json: { ...body, state: 'guessed' } });
+  });
+  const ended = page.getByRole('heading', { name: 'Ended after 20 wrong passwords' });
+  await expect(ended).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop this link' })).toHaveCount(0);
+});
+
+test('a new password is hidden, checked while typing, and can be suggested', async ({ page }) => {
+  await page.goto('/');
+  await chooseFile(page, textFile('note.txt', 'hello'));
+  await page.getByLabel('Add a password').click();
+  const password = page.getByLabel('Password', { exact: true });
+  await expect(password).toHaveAttribute('type', 'password');
+  await expect(password).toHaveAttribute('autocomplete', 'new-password');
+  const rule = (text: string) => page.getByRole('listitem').filter({ hasText: text });
+  await password.fill('password1');
+  await expect(rule('8 to 128 characters')).toContainText('done');
+  await expect(rule('Not a common or repeated password')).toContainText('not yet');
+  await page.getByRole('button', { name: 'Seal and get link' }).click();
+  await expect(page.getByText('one of the first passwords people try')).toBeVisible();
+  await expect(password).toBeFocused();
+
+  const eye = page.getByRole('button', { name: 'Show password' });
+  await eye.hover();
+  await expect(eye).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.getByRole('button', { name: 'Suggest a strong password' }).click();
+  await expect(password).toHaveValue(/^[a-z]+(-[a-z]+){5}$/);
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(rule('Not a common or repeated password')).toContainText('done');
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
 });

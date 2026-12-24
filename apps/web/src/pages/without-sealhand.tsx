@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { BackLink, HOME } from '@/components/back-link';
 import { PageMeta } from '@/components/page-meta';
 
 function Command({ children }: { children: string }) {
@@ -25,6 +26,7 @@ export function WithoutSealhandPage() {
       <PageMeta path="/without-sealhand" />
       <div className="mx-auto w-full max-w-3xl space-y-10 px-5 py-14 sm:px-8">
         <div>
+          <BackLink {...HOME} />
           <h1 className="text-4xl font-semibold sm:text-5xl">Open your files without us</h1>
           <p className="mt-4 text-lg text-muted-foreground">
             Sealhand locks files in the open age format. If you keep the locked file and its key, a

@@ -4,9 +4,11 @@
  */
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
+import { generateKeyPair, keyPairFrom } from '../packages/crypto/src/index.ts';
+import { REPORT_RECIPIENT } from '../packages/shared/src/index.ts';
 
 const root = join(import.meta.dirname, '..');
 const file = process.argv[2] ?? join(root, '.env.production');
@@ -23,7 +25,20 @@ try {
   if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
 }
 
+// Added on its own, because a file made by an earlier version has no such line.
+if (!parseEnv(readFileSync(file, 'utf8')).REPORT_KEY) {
+  const { identity } = await generateKeyPair();
+  appendFileSync(file, `\nREPORT_KEY=${identity}\n`);
+  say('Added REPORT_KEY, which opens the keys that people share in a report.');
+}
+
 const env = parseEnv(readFileSync(file, 'utf8'));
+const reportRecipient = env.REPORT_KEY
+  ? await keyPairFrom(env.REPORT_KEY).then(
+      ({ recipient }) => recipient,
+      () => null,
+    )
+  : null;
 const project = /^https:\/\/([a-z0-9]{20})\.supabase\.co$/.exec(env.SUPABASE_URL ?? '')?.[1];
 
 function adminProblem(value: string): string | null {
@@ -55,6 +70,12 @@ const CHECKS: Record<string, (value: string) => string | null> = {
   ),
   EMAIL_SENDER: matches(/^\S+@\S+\.\S+$/, 'must be an email address'),
   HASH_KEY: matches(/^\S{43,}$/, 'is too short'),
+  REPORT_KEY: () =>
+    reportRecipient === null
+      ? 'is not a key'
+      : reportRecipient === REPORT_RECIPIENT
+        ? null
+        : `does not fit REPORT_RECIPIENT in packages/shared/src/reports.ts. Set that to:\n${reportRecipient}`,
   API_DATABASE_PASSWORD: matches(/^[0-9a-f]{64}$/, 'must be the generated value'),
 };
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { BackLink, HOME } from '@/components/back-link';
 import { PageMeta } from '@/components/page-meta';
 import { OPERATOR, PROFILES, SITE } from '@/content/site';
 
@@ -18,6 +19,7 @@ export function AboutPage() {
       <PageMeta path="/about" />
       <div className="mx-auto w-full max-w-3xl space-y-10 px-5 py-14 sm:px-8">
         <div>
+          <BackLink {...HOME} />
           <h1 className="text-4xl font-semibold sm:text-5xl">Who makes Sealhand</h1>
           <p className="mt-4 text-lg text-muted-foreground">
             I am {OPERATOR.name}, an independent developer in {OPERATOR.country}. I designed and

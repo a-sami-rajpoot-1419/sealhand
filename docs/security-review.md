@@ -53,7 +53,8 @@ listed under [Accepted](#accepted).
 | Low      | If the server stops in the moment between storing a late part and deleting it, the part stays.                                | It needs two rare events together and costs at most 5 MB.                                                                  |
 | Limit    | Someone with many networks can still use up the free storage, traffic, 300 emails or 100,000 requests a day.                  | Per-network limits make it slower. Only paid capacity removes it. The site then says that it is full.                      |
 | Limit    | A blocked sender can come back with another network or address.                                                               | There is no way to know who someone is without asking for much more personal data.                                         |
-| Limit    | We cannot scan sealed files. Reports are judged by what people write.                                                         | The point of the product is that we cannot look inside.                                                                    |
+| Limit    | We cannot scan sealed files. A report can be checked only when the reporter shares the key of that file.                      | The point of the product is that we cannot look inside.                                                                    |
+| Limit    | Someone who has a link with a password can end it with 20 wrong tries.                                                        | They could open it without the password otherwise. The sender sees why it ended and sends a new link.                      |
 | Limit    | A hacked server could send altered code that steals keys.                                                                     | Published hashes let anyone check the site, and saved files open without us. Neither protects a person who does not check. |
 
 On the hosted database, checked on 23 December 2026: all 18 tables refuse the Worker's own login, connections
@@ -68,14 +69,31 @@ has to look regularly:
 
 ```bash
 pnpm live:moderate reports
+pnpm live:moderate open <link or id>
 pnpm live:moderate takedown <link or id>
+pnpm live:moderate block <link or id>
 pnpm live:moderate dismiss <link or id>
 pnpm live:moderate blocks
+pnpm live:moderate unblock <id>
 ```
 
-A takedown stops the file at once and blocks its sender for 7 days, then 30 days. From the third time an
-account is blocked for a year. Networks are never blocked for more than 30 days, because addresses move on
-to other people. Blocks are stored as keyed hashes. Reports are deleted after 180 days.
+1. **Read** the report. It says whether the reporter shared the key of the file.
+2. **Open** it if there is a key. The command decrypts the file into `~/sealhand-review` with the ending
+   `.suspect`, so that nothing runs by accident. Treat it as dangerous: do not open programs or documents
+   outside a virtual machine. Delete it afterwards.
+3. **Take it down** if it breaks the rules, which stops the file at once and blocks nobody. Without a key this
+   rests on what the reporter wrote, so it needs a good reason.
+4. **Block** the sender only if you saw the file yourself. The command refuses anything else. A block lasts 7
+   days, then 30 days, and from the third time a year for an account. Networks are never blocked for more than
+   30 days, because addresses move on to other people.
+5. **Dismiss** a report that does not hold up. The key is deleted.
+
+A shared key is sealed to `REPORT_RECIPIENT` in `packages/shared/src/reports.ts`. Only `REPORT_KEY` in
+`.env.production` opens it, and that never goes to the server, so a copy of the database opens no file. The
+locked file is held for at most 7 days for the check, even if its link ends, and all held files together use at
+most 100 MB. Blocks are stored as keyed hashes. Reports are deleted after 180 days.
+
+Someone who was blocked by mistake writes to the public address, and `unblock` ends it.
 
 There is no admin page. The command needs `.env.production`, on the operator's own computer.
 

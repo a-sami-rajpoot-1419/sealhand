@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { BackLink, type Parent } from '@/components/back-link';
 import { SecurityTint } from '@/components/security-tint';
 import { WhenReady } from '@/components/when-ready';
 
@@ -7,17 +8,20 @@ interface HeroProps {
   lead: string;
   /** The working part of the page, shown on a white card. */
   children: ReactNode;
+  /** The page above this one. Home has none. */
+  back?: Parent;
   /** Home uses a larger heading than the task pages. */
   size?: 'large' | 'normal';
 }
 
-export function Hero({ title, lead, children, size = 'normal' }: HeroProps) {
+export function Hero({ title, lead, children, back, size = 'normal' }: HeroProps) {
   const heading = size === 'large' ? 'sm:text-6xl lg:text-7xl' : 'sm:text-5xl lg:text-6xl';
   return (
     <section className="relative isolate flex-1 overflow-hidden bg-field text-field-foreground">
       <SecurityTint className="absolute inset-0 -z-10 opacity-15" />
       <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-10 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-16 lg:pb-28 lg:pt-16">
         <div className="max-w-xl lg:pt-10">
+          {back && <BackLink {...back} className="text-field-foreground" />}
           <h1 className={`text-4xl font-semibold leading-[1.04] ${heading}`}>{title}</h1>
           <p className="mt-6 text-xl leading-relaxed text-field-muted">{lead}</p>
         </div>

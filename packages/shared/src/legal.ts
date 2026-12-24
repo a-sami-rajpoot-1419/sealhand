@@ -5,11 +5,11 @@ import { z } from './zod-config.ts';
  * text, and a test compares them, so no text can change without a new version.
  */
 export const LEGAL_VERSIONS = {
-  terms: '2026-12-24',
-  'acceptable-use': '2026-12-23',
-  privacy: '2026-12-24',
+  terms: '2026-12-25',
+  'acceptable-use': '2026-12-25',
+  privacy: '2026-12-25',
   cookies: '2026-12-23',
-  takedown: '2026-12-24',
+  takedown: '2026-12-25',
   subprocessors: '2026-12-23',
   security: '2026-12-23',
 } as const;

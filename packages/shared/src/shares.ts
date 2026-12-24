@@ -39,6 +39,29 @@ export const peekShareResponse = z.object({
 });
 export type PeekShareResponse = z.infer<typeof peekShareResponse>;
 
+/**
+ * What became of a file: "guessed" means too many wrong passwords, "removed" means that we took it
+ * down after a report.
+ */
+export const shareState = z.enum([
+  'uploading',
+  'ready',
+  'consumed',
+  'revoked',
+  'expired',
+  'removed',
+  'guessed',
+]);
+export type ShareState = z.infer<typeof shareState>;
+
+export const shareStatusResponse = z.object({
+  state: shareState,
+  opens: z.number(),
+  maxOpens: z.number().nullable(),
+  expiresAt: z.iso.datetime(),
+});
+export type ShareStatusResponse = z.infer<typeof shareStatusResponse>;
+
 export const openShareRequest = z.strictObject({ linkToken: token, accessToken: token });
 export const openShareResponse = z.object({
   /** Downloads parts for 30 minutes, so a dropped connection does not lose a one-time file. */

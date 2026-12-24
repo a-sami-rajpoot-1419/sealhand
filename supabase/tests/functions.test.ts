@@ -261,6 +261,48 @@ describe('opening', () => {
     expect((await open(id)).status).toBe('ok');
   });
 
+  it('ends for good at the 20th wrong password in a row, and tells the sender why', async () => {
+    const [guessed, lucky] = [await ready(), await ready()];
+    const status = async (id: string) =>
+      (await db.api`select state from api.share_status(${id}, ${h('manage')})`)[0]?.state as string;
+    const miss = async (id: string) => {
+      await db.admin`update app.shares set locked_until = null where id = ${id}`;
+      return (await open(id, 'wrong')).status;
+    };
+    for (const id of [guessed, lucky]) {
+      for (let i = 0; i < 19; i++) expect(await miss(id)).toBe('wrong_password');
+      expect(await status(id)).toBe('ready');
+    }
+    expect(await miss(guessed)).toBe('gone');
+    expect(await status(guessed)).toBe('guessed');
+    expect((await open(guessed)).status).toBe('gone');
+
+    // A right password in between starts the count again.
+    expect((await open(lucky)).status).toBe('ok');
+    expect(await miss(lucky)).toBe('wrong_password');
+    expect(await status(lucky)).toBe('ready');
+  });
+
+  it('tells only its sender what became of it', async () => {
+    const status = (id: string, manage = 'manage') =>
+      db.api`select * from api.share_status(${id}, ${h(manage)})`;
+    const id = await ready({ maxOpens: 2 });
+    expect(await status(id, 'guess')).toHaveLength(0);
+    expect(await status(id)).toMatchObject([{ state: 'ready', opens: 0, max_opens: 2 }]);
+    await open(id);
+    expect(await status(id)).toMatchObject([{ state: 'ready', opens: 1 }]);
+    await open(id);
+    expect(await status(id)).toMatchObject([{ state: 'consumed', opens: 2 }]);
+    const [old, stopped, removed] = [await ready(), await ready(), await ready()];
+    await db.admin`update app.shares set created_at = now() - interval '2 hours',
+      expires_at = now() - interval '1 second' where id = ${old}`;
+    await db.api`select api.revoke_share(${stopped}, ${h('manage')}, null)`;
+    await db.admin`update app.shares set state = 'revoked', taken_down_at = now() where id = ${removed}`;
+    expect((await status(old))[0]?.state).toBe('expired');
+    expect((await status(stopped))[0]?.state).toBe('revoked');
+    expect((await status(removed))[0]?.state).toBe('removed');
+  });
+
   it('ignores guesses from someone without the link', async () => {
     const id = await ready();
     for (let i = 0; i < 10; i++) {

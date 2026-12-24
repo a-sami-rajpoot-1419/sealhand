@@ -2,6 +2,7 @@ import type { Checkpoint } from '@sealhand/shared';
 import { useEffect, useRef, useState } from 'react';
 import { FileDrop } from '@/components/file-drop';
 import { FormError } from '@/components/form-error';
+import { BackLink, HOME } from '@/components/back-link';
 import { PageMeta } from '@/components/page-meta';
 import { WhenReady } from '@/components/when-ready';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,7 @@ export function ReceiptsPage() {
       <PageMeta path="/receipts" />
       <div className="mx-auto w-full max-w-4xl space-y-16 px-5 py-14 sm:px-8">
         <div>
+          <BackLink {...HOME} />
           <h1 className="text-4xl font-semibold sm:text-5xl">Check a receipt</h1>
           <p className="mt-4 max-w-prose text-lg text-muted-foreground">
             When someone opens a file, their browser can sign a receipt for the sender. We add it to
@@ -142,6 +144,7 @@ type Recheck = { entries: number; mismatch: number | null };
 
 function Checkpoints() {
   const [checkpoints, setCheckpoints] = useState<Checkpoint[] | null>(null);
+  const [checkedAt, setCheckedAt] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [done, setDone] = useState<Recheck | null>(null);
   const [seen, setSeen] = useState(0);
@@ -161,6 +164,7 @@ function Checkpoints() {
   useEffect(() => {
     void run(async () => {
       setCheckpoints((await api.listCheckpoints(null)).checkpoints);
+      setCheckedAt(new Date().toISOString());
     });
   }, [run, attempt]);
 
@@ -170,6 +174,11 @@ function Checkpoints() {
       <p className="mt-2 max-w-prose text-muted-foreground">
         Each one fixes every entry up to that number. Keep a copy of one. If the log is ever
         rewritten, your copy will no longer fit, and that is how you would catch us.
+      </p>
+      <p className="mt-3 max-w-prose text-muted-foreground">
+        A new one appears within 15 minutes of a new receipt, and only then. On a quiet day the
+        newest one can be older, because there is nothing new to fix.
+        {checkedAt && ` You are seeing the log as it was on ${formatDate(checkedAt)}.`}
       </p>
       <div className="mt-6 space-y-5">
         {load.error && (

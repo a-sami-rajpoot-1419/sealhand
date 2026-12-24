@@ -120,7 +120,7 @@ counters and publishes a checkpoint of the receipt log.
 | ---------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------ |
 | "We are having trouble right now"  | Supabase is down or paused                         | Look at its status and resume the project                                |
 | "Our storage is full right now"    | 900 MB in use, or the traffic budget is spent      | Wait for files to expire. Check the log for `cleanup_failed`             |
-| No emails arrive                   | The SMTP service's daily limit, or the spam folder | Look at the service's own log                                            |
+| No emails arrive                   | The SMTP service's daily limit, or the spam folder | Look at Brevo under Transactional, Logs, then at Supabase's Auth logs    |
 | "Something went wrong on our side" | A mistake in the last update                       | `wrangler rollback`, then search the log for the request id              |
 | A leaked secret key                | It was copied somewhere                            | Make a new one in Supabase, `wrangler secret put` it, delete the old one |
 | A leaked `HASH_KEY`                | Same                                               | Do not change it. It hides addresses but opens nothing                   |

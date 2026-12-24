@@ -1,6 +1,8 @@
+import { isText, readText } from '@sealhand/crypto';
 import { useEffect, useRef, useState } from 'react';
 import { FormError } from '@/components/form-error';
 import { KeepLocked } from '@/components/keep-locked';
+import { TextView } from '@/components/text-view';
 import { Seal } from '@/components/seal';
 import { Button } from '@/components/ui/button';
 import { useTask } from '@/hooks/use-task';
@@ -21,9 +23,12 @@ interface InboxRowProps {
 
 export function InboxRow({ item, onRemove }: InboxRowProps) {
   const { id, size, opened, createdAt, expiresAt } = item;
+  const asText = opened !== null && isText(opened.metadata);
   const name = opened ? safeFileName(opened.metadata.name) : 'Unreadable item';
+  const verb = asText ? 'Open' : 'Open and save';
   const [progress, setProgress] = useState<number | null>(null);
   const [locked, setLocked] = useState<Blob | null>(null);
+  const [text, setText] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const { busy, error, run } = useTask();
   const leaving = useRef(new AbortController());
@@ -44,7 +49,9 @@ export function InboxRow({ item, onRemove }: InboxRowProps) {
         const { grantToken } = await api.openInboxItem(id);
         const body = await downloadSealed(id, size, grantToken, signal, setProgress);
         const plain = await runCrypto('decrypt', { body, identity, metadata }, { signal });
-        saveBlob(plain, name);
+        const found = isText(metadata) ? readText(new Uint8Array(await plain.arrayBuffer())) : null;
+        if (found === null) saveBlob(plain, name);
+        else setText(found);
         setLocked(body);
       } finally {
         setProgress(null);
@@ -75,12 +82,12 @@ export function InboxRow({ item, onRemove }: InboxRowProps) {
           <Button
             size="sm"
             disabled={busy}
-            aria-label={`Open and save ${name}`}
+            aria-label={`${verb} ${name}`}
             onClick={() => {
               save(opened);
             }}
           >
-            {progress === null ? 'Open and save' : `Opening, ${Math.round(progress * 100)}%`}
+            {progress === null ? verb : `Opening, ${Math.round(progress * 100)}%`}
           </Button>
         )}
         {asking ? (
@@ -118,13 +125,14 @@ export function InboxRow({ item, onRemove }: InboxRowProps) {
       </div>
       {locked && opened && (
         <>
+          {text !== null && <TextView text={text} />}
           <p role="status" className="text-sm font-medium text-success">
-            Saved. We checked that it is exactly what they sealed.
+            {text === null ? 'Saved.' : 'Opened.'} We checked that it is exactly what they sealed.
           </p>
           <KeepLocked name={name} copy={{ body: locked, identity: opened.identity }} />
         </>
       )}
-      <ReportFile target={{ id, secret: null }} />
+      <ReportFile target={{ id, secret: null, fileKey: opened?.identity ?? null }} />
     </li>
   );
 }

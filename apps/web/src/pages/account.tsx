@@ -8,31 +8,20 @@ import { UnlockForm } from '@/features/account/unlock-form';
 import { type Share, useShares } from '@/features/account/use-shares';
 import type { Label } from '@/features/account/label';
 import { ReceiptList } from '@/features/receipts/receipt-list';
+import { ENDINGS, isEnded, openedText } from '@/features/send/ended';
 import { ConfirmationWords } from '@/components/confirmation-words';
 import { cn } from '@/lib/cn';
 import { formatDate, formatDeadline, formatSize } from '@/lib/format';
 
-function describe(share: Share): { label: string; live: boolean } {
-  switch (share.state) {
-    case 'ready':
-      return { label: `Active for ${formatDeadline(share.expiresAt)}`, live: true };
-    case 'uploading':
-      return { label: 'Upload not finished', live: false };
-    case 'consumed':
-      return { label: 'Opened, link used up', live: false };
-    case 'revoked':
-      return { label: 'Stopped', live: false };
-    case 'expired':
-      return { label: 'Expired', live: false };
-    case 'removed':
-      return { label: 'Removed after a report', live: false };
-  }
+function describe({ state, expiresAt }: Share): { label: string; live: boolean } {
+  if (isEnded(state)) return { label: ENDINGS[state].short, live: false };
+  if (state === 'uploading') return { label: 'Upload not finished', live: false };
+  return { label: `Active for ${formatDeadline(expiresAt)}`, live: true };
 }
 
 function openings({ opens, maxOpens }: Share): string {
-  if (opens === 0) return 'Not opened yet';
-  const times = opens === 1 ? 'Opened once' : `Opened ${opens} times`;
-  return maxOpens === null || maxOpens === 1 ? times : `${times} of ${maxOpens}`;
+  const times = openedText(opens);
+  return opens === 0 || maxOpens === null || maxOpens === 1 ? times : `${times} of ${maxOpens}`;
 }
 
 export function AccountPage() {
@@ -134,6 +123,16 @@ function ShareRow({ share, label: note, locked, onStop }: ShareRowProps) {
           </p>
           <p className="text-muted-foreground">{openings(share)}</p>
         </div>
+        {isEnded(share.state) && share.state !== 'removed' && (
+          <Button asChild variant="outline" size="sm">
+            <Link
+              to={note?.words ? '/account/payment' : '/'}
+              aria-label={`Send a new one instead of ${name}`}
+            >
+              Send a new one
+            </Link>
+          </Button>
+        )}
         {live && step === 'idle' && (
           <Button
             variant="outline"

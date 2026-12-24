@@ -18,13 +18,19 @@ export const HELP: readonly HelpArticle[] = [
       {
         q: 'What does the other person need?',
         a: [
-          'Only the link and a current browser. They open it, press "Open and save the file", and their browser decrypts it. They need no account and no program.',
+          'Only the link and a current browser. They open it, press "Open it", and their browser decrypts it. A file goes to their downloads. They need no account and no program.',
+        ],
+      },
+      {
+        q: 'Can I send a text instead of a file?',
+        a: [
+          'Yes. Choose "Text" on the home page and type or paste it, up to 256 KB. It is sealed in the same way. After the other person presses "Open it", the text appears on their page with a button to copy it.',
         ],
       },
       {
         q: 'Should I add a password?',
         a: [
-          'Add one if someone else might read the message with the link in it, for example a shared mailbox. Tell the other person the password in a different way, such as by phone. After five wrong tries the link locks for a minute, and longer after every five more.',
+          'Add one if someone else might read the message with the link in it, for example a shared mailbox. Tell the other person the password in a different way, such as by phone. After five wrong tries the link locks for a minute, and longer after every five more. After 20 wrong tries in a row it ends for good, and you have to send a new one.',
         ],
       },
       {
@@ -161,6 +167,12 @@ export const HELP: readonly HelpArticle[] = [
       'Use the recovery key you saved when you made your account. If you have lost both, nobody can open your account, not even us.',
     questions: [
       {
+        q: 'What makes a good password?',
+        a: [
+          'Length. An account password needs 15 to 128 characters, and four or more random words are easy to type and hard to guess. We do not ask for capitals or symbols. We refuse common passwords and ones with your email name in them. "Suggest a strong password" makes one for you, and your browser or password manager can keep it.',
+        ],
+      },
+      {
         q: 'How do I use my recovery key?',
         a: [
           'Go to [Recover your account](/recover), confirm your email address, and enter the key, which has 40 letters and numbers. You then choose a new password, and your files and history are still there.',
@@ -242,13 +254,13 @@ export const HELP: readonly HelpArticle[] = [
       {
         q: 'It says "This link no longer works".',
         a: [
-          'It expired, was already opened the allowed number of times, or the sender stopped it. We cannot bring it back. Ask the sender for a new link.',
+          'It expired, was already opened the allowed number of times, the sender stopped it, or someone entered a wrong password 20 times in a row. We cannot bring it back. Ask the sender for a new link.',
         ],
       },
       {
         q: 'The download stops or never starts.',
         a: [
-          'Keep the page open until it says that the file is saved. If it stops, try again or use another browser. In a private window the file must fit in memory, so use a normal window for large files.',
+          'Keep the page open until it says that it is done. If it stops, try again or use another browser. In a private window the file must fit in memory, so use a normal window for large files.',
         ],
       },
       {
