@@ -59,14 +59,19 @@ async function watch(page: Page, problems: string[]): Promise<void> {
       console.error(`Blocked by the content policy: ${violatedDirective} ${blockedURI}`);
     });
   });
-  page.on('pageerror', (error) => problems.push(error.message));
+  // Browsers log every refused request themselves. Those are part of what is being tested. Firefox
+  // also reports a download that we ended on purpose because the file was damaged, and WebKit reports
+  // a request that ended because the person went to another page.
+  const expected =
+    /Failed to load resource|status of|download-worker\.js|account\/active due to access control/;
+  const note = (text: string): void => {
+    if (!expected.test(text)) problems.push(text);
+  };
+  page.on('pageerror', (error) => {
+    note(error.message);
+  });
   page.on('console', (message) => {
-    // Browsers log every refused request themselves. Those are part of what is being tested.
-    // Firefox also reports a download that we ended on purpose because the file was damaged.
-    // WebKit reports a request that ended because the person went to another page.
-    const expected =
-      /Failed to load resource|status of|download-worker\.js|account\/active due to access control/;
-    if (message.type() === 'error' && !expected.test(message.text())) problems.push(message.text());
+    if (message.type() === 'error') note(message.text());
   });
 }
 

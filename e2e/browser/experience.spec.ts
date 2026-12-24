@@ -102,7 +102,10 @@ test('the email address is changed after a code sent to the new one', async ({ p
   await page.getByRole('button', { name: 'Change to this email' }).click();
   await expect(page.getByText('Email changed.')).toBeVisible();
   await page.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
   await signIn(page, next, PASSWORD);
+  // Signing in leads back to the page someone was on, which can be Settings here.
+  await accountTab(page, 'Overview').click();
   await expect(page.getByRole('heading', { name: 'Hello, Ana.' })).toBeVisible();
 });
 
@@ -110,6 +113,12 @@ test('nobody at the computer for 15 minutes means signed out', async ({ page }) 
   await page.clock.install();
   await signUp(page);
   await page.clock.fastForward('14:30');
+  // Safari sends this when the page changes under a mouse that nobody touches.
+  await page.evaluate(() => {
+    const still = { bubbles: true, clientX: 5, clientY: 5 };
+    for (let i = 0; i < 2; i++) window.dispatchEvent(new PointerEvent('pointermove', still));
+  });
+  await page.clock.runFor(2000);
   await expect(page.getByText('Are you still there?')).toBeVisible();
   await page.getByRole('button', { name: 'Stay signed in' }).click();
   await expect(page.getByText('Are you still there?')).toHaveCount(0);

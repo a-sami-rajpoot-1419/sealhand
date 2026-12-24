@@ -12,6 +12,21 @@ const TELL_SERVER_EVERY_MS = 60_000;
 
 const SIGNS_OF_LIFE = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
 
+/**
+ * Safari also reports a pointer that lies still when the page changes underneath it, which would keep
+ * an abandoned account open. So a pointer counts only once it is somewhere else than before.
+ */
+function movedCheck(): (event: Event) => boolean {
+  let before: string | null = null;
+  return (event) => {
+    if (event.type !== 'pointermove' || !(event instanceof PointerEvent)) return true;
+    const place = `${event.clientX},${event.clientY}`;
+    const moved = before !== null && before !== place;
+    before = place;
+    return moved;
+  };
+}
+
 /** Signs people out who walked away, so that nobody else finds an open account. */
 export function IdleGuard() {
   const { status } = useAccount();
@@ -42,6 +57,11 @@ function Watch() {
       });
     };
 
+    const moved = movedCheck();
+    const sign = (event: Event): void => {
+      if (moved(event)) active();
+    };
+
     const end = async (): Promise<void> => {
       ending.current = true;
       try {
@@ -69,13 +89,13 @@ function Watch() {
     const timer = setInterval(look, 1000);
     // Timers sleep while a tab is hidden for long, so look at once when it is back.
     document.addEventListener('visibilitychange', look);
-    for (const sign of SIGNS_OF_LIFE) {
-      window.addEventListener(sign, active, { capture: true, passive: true });
+    for (const name of SIGNS_OF_LIFE) {
+      window.addEventListener(name, sign, { capture: true, passive: true });
     }
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', look);
-      for (const sign of SIGNS_OF_LIFE) window.removeEventListener(sign, active, true);
+      for (const name of SIGNS_OF_LIFE) window.removeEventListener(name, sign, true);
     };
   }, [expire, navigate, pathname]);
 
