@@ -1,8 +1,7 @@
 import { Moon, Sun } from 'lucide-react';
 import { Link } from 'react-router';
-import { Seal } from '@/components/seal';
+import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
-import { BRAND_SEED } from '@/lib/seal';
 import { useAccount } from '@/features/account/account-context';
 import { useTheme } from '@/lib/theme';
 
@@ -20,7 +19,7 @@ export function SiteHeader() {
           Skip to content
         </a>
         <Link to="/" className="flex items-center gap-2.5 rounded-md text-xl font-semibold">
-          <Seal seed={BRAND_SEED} className="size-9" />
+          <Logo className="size-9" />
           <span className="tracking-tight">Sealhand</span>
         </Link>
         <nav aria-label="Main" className="flex items-center gap-1 sm:gap-2">
