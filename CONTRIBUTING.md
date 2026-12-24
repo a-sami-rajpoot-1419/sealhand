@@ -4,7 +4,9 @@
 2. Work on a branch named `feature/…` or `fix/…`, with one topic in it.
 3. Add a test that fails without your change.
 4. Write commit messages as `type(area): what it does`, such as `fix(web): keep the chosen file`.
-5. Open a pull request. The same checks run there, plus three browser engines.
+5. Open a pull request and fill in its template. The same checks run there, plus three browser engines. If you
+   do not have write access, they start after the owner has looked at your change.
+6. The owner approves and merges. Nobody can push to `main` directly.
 
 What you contribute is under the [Apache License 2.0](LICENSE), like the rest.
 

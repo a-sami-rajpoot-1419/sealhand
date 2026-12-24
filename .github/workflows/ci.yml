@@ -170,9 +170,20 @@ jobs:
         with: { languages: '${{ matrix.language }}', build-mode: none, queries: security-extended }
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
 
+  # The one check that main requires, so that jobs above can be renamed or split freely.
+  passed:
+    if: always()
+    needs: [check, interop, stack, browser, reproducible, audit, codeql]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
+
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, interop, stack, browser, reproducible, audit, codeql]
+    needs: passed
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Holds the two keys below, and gives them only to main.
