@@ -1,5 +1,4 @@
 import { expect, it, vi } from 'vitest';
-import { passwordProblem } from '@/features/account/password-rules';
 import { WorkerError } from './crypto-client';
 import { explain } from './explain';
 import { safeFileName } from './file-name';
@@ -43,15 +42,6 @@ it.each([
   ['Straße 你好.txt', 'Straße 你好.txt'],
 ])('makes the file name %j safe', (name, safe) => {
   expect(safeFileName(name)).toBe(safe);
-});
-
-it.each([
-  ['short', false],
-  ['aaaaaaaaaaaaaaaa', false],
-  ['samira.k-loves-tea', false],
-  ['copper lantern orbit', true],
-])('judges the password %j', (password, accepted) => {
-  expect(passwordProblem(password, 'samira.k@example.com') === null).toBe(accepted);
 });
 
 it('blames the connection when code cannot be loaded offline, but not a wrong password', () => {

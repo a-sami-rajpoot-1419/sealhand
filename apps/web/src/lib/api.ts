@@ -21,6 +21,8 @@ import {
   type PeekShareResponse,
   readLogResponse,
   type ReportRequest,
+  type ShareStatusResponse,
+  shareStatusResponse,
   signInSettingsResponse,
   vaultResponse,
   verifyCodeResponse,
@@ -178,6 +180,10 @@ export const api = {
       }
     }
   },
+
+  /** Not repeated here: whoever asks will ask again soon anyway. */
+  shareStatus: (id: string, token: string, signal?: AbortSignal): Promise<ShareStatusResponse> =>
+    read(shareStatusResponse, `/shares/${id}/status`, { token, signal }),
 
   async revokeShare(id: string, token: string) {
     await send(`/shares/${id}`, { method: 'DELETE', token, retry: true });
