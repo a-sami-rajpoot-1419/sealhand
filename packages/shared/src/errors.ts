@@ -14,11 +14,12 @@ export const ERRORS = {
   forbidden: { status: 403, message: 'You do not have access to that.' },
   blocked: {
     status: 403,
-    message: 'Sending is paused for you, because a file you sent was reported and removed.',
+    message:
+      'Sending is paused for you, because we checked a file you sent after a report and removed it. If this is a mistake, tell us: the "Reports and takedowns" page says how.',
   },
   not_found: { status: 404, message: 'We could not find that. It may have expired.' },
   conflict: { status: 409, message: 'That changed while you were working. Please try again.' },
-  gone: { status: 410, message: 'This link has expired or has already been used.' },
+  gone: { status: 410, message: 'This link has ended: it expired, was used up or was stopped.' },
   too_large: { status: 413, message: 'That file is larger than the limit.' },
   locked: { status: 423, message: 'Too many wrong passwords. This link is locked for now.' },
   quota_exceeded: {

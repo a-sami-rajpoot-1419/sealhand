@@ -1,6 +1,7 @@
 import { z } from './zod-config.ts';
 import { sealed, shareId, token } from './fields.ts';
 import { acceptedLegal } from './legal.ts';
+import { shareState } from './shares.ts';
 
 export const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 export const code = z.string().regex(/^\d{8}$/);
@@ -79,7 +80,7 @@ export const listSharesResponse = z.object({
   shares: z.array(
     z.object({
       id: z.string(),
-      state: z.enum(['uploading', 'ready', 'consumed', 'revoked', 'expired', 'removed']),
+      state: shareState,
       sealedLabel: z.string().nullable(),
       size: z.number(),
       opens: z.number(),
