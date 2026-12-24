@@ -85,6 +85,9 @@ export const RATE_LIMITS = {
   'auth.network': { max: 60, windowSeconds: 900 },
   'auth.attempt': { max: 10, windowSeconds: 900 },
   'auth.address': { max: 100, windowSeconds: 900 },
+  /** Six digits are few, so whoever knows the password still gets only a few tries. */
+  'auth.factor': { max: 10, windowSeconds: 900 },
+  'auth.code_used': { max: 1, windowSeconds: 600 },
   'auth.recover': { max: 10, windowSeconds: 900 },
   'share.create': { max: 20, windowSeconds: 3600 },
   'share.peek': { max: 120, windowSeconds: 600 },
@@ -92,6 +95,8 @@ export const RATE_LIMITS = {
   'inbox.find': { max: 120, windowSeconds: 600 },
   'log.read': { max: 120, windowSeconds: 600 },
   'share.open': { max: 30, windowSeconds: 600 },
+  'review.start': { max: 20, windowSeconds: 3600 },
+  'review.renew': { max: 5, windowSeconds: 3600 },
   'share.report': { max: 10, windowSeconds: 3600 },
 } as const;
 

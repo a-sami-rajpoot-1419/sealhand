@@ -16,6 +16,8 @@ export default defineConfig(async () => {
             SUPABASE_URL: 'https://storage.test',
             SUPABASE_SECRET_KEY: 'fake-storage-key-for-tests',
             HASH_KEY: 'fake-ip-hash-key-for-tests-only-0000',
+            OPERATOR_EMAIL: 'operator@example.com',
+            BREVO_API_KEY: 'xkeysib-fake-key-for-tests',
             TEST_ADMIN_URL: adminUrl,
           },
           outboundService: fakeStorage(),

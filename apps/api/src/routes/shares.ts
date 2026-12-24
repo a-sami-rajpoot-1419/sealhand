@@ -24,7 +24,8 @@ import { decode, encode } from '../base64.ts';
 import { call } from '../db.ts';
 import { bearer, limit, parse, readJson, senderHash } from '../guard.ts';
 import { hashToken, signatureMatches } from '../hash.ts';
-import { log } from '../log.ts';
+import { describeError, log } from '../log.ts';
+import { sendReviewLink } from '../reviews.ts';
 import { services } from '../services.ts';
 import { optionalSession, requireSession } from '../session.ts';
 import { partKey } from '../storage.ts';
@@ -278,11 +279,20 @@ export const shares = new Hono<AppEnv>()
     const session = link ? null : await requireSession(c);
     const { sql } = services(config);
     await limit(sql, reporter, 'share.report');
-    await call(
-      () => sql`select api.report_share(${id}, ${link}, ${session}, ${reporter}, ${reason},
-        ${details ?? null}, ${contact ?? null},
-        ${sealedKey === undefined ? null : decode(sealedKey)})`,
+    const [row] = await call(
+      () => sql<{ is_new: boolean }[]>`
+        select api.file_report(${id}, ${link}, ${session}, ${reporter}, ${reason},
+          ${details ?? null}, ${contact ?? null},
+          ${sealedKey === undefined ? null : decode(sealedKey)}) as is_new`,
     );
+    if (row?.is_new) {
+      // The report is already stored, so the reporter neither waits for the email nor sees it fail.
+      c.executionCtx.waitUntil(
+        sendReviewLink(config, sql, id, { reason, details, contact }).catch((error: unknown) => {
+          log('error', 'review_link_failed', { error: describeError(error) });
+        }),
+      );
+    }
     log('warn', 'abuse_reported', { reason, withKey: sealedKey !== undefined });
     return c.body(null, 204);
   })

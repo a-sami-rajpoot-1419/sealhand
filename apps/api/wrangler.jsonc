@@ -23,7 +23,7 @@
     "SUPABASE_URL": "http://127.0.0.1:24321",
   },
   "env": {
-    // SUPABASE_URL, SUPABASE_SECRET_KEY and HASH_KEY are secrets of the Worker, set by supabase/live.ts.
+    // SUPABASE_URL, SUPABASE_SECRET_KEY, HASH_KEY and BREVO_API_KEY are secrets of the Worker, set by supabase/live.ts.
     "production": {
       "name": "sealhand",
       // Next to the database, because one request asks it several things in a row.
@@ -31,6 +31,7 @@
       "vars": {
         "APP_ENV": "production",
         "APP_ORIGIN": "https://sealhand.abdulsamibinanwar.workers.dev",
+        "OPERATOR_EMAIL": "abdulsamibinanwar2205@gmail.com",
       },
       // Printed by supabase/live.ts. An id is not a secret.
       "hyperdrive": [{ "binding": "DB", "id": "b3129f10f17b40d5b106b1e3b80527ff" }],

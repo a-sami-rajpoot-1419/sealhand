@@ -1,18 +1,25 @@
 import {
   acceptLegalRequest,
-  type accountResponse,
+  type AccountResponse,
   AppError,
+  authenticatorRequest,
+  type AuthenticatorSetup,
+  type backupCodesResponse,
+  changeEmailRequest,
   changePasswordRequest,
   changeRecoveryKeyRequest,
+  confirmAuthenticatorRequest,
   createAccountRequest,
   deleteAccountRequest,
   listSharesResponse,
   type ListSharesResponse,
   type newPassword,
+  type OverviewResponse,
   type PasswordSettings,
   type pendingLegalResponse,
   recoverRequest,
   resetPasswordRequest,
+  saveProfileRequest,
   shareId,
   sendCodeRequest,
   signInRequest,
@@ -28,9 +35,16 @@ import { decode, encode } from '../base64.ts';
 import { call, type Sql } from '../db.ts';
 import { limit, parse, readJson, senderHash } from '../guard.ts';
 import { hashToken, keyedHash } from '../hash.ts';
-import { type Identity, supabaseIdentity } from '../identity.ts';
+import { type Identity, type SignedIn, supabaseIdentity } from '../identity.ts';
+import { sendEmail } from '../mail.ts';
 import { services } from '../services.ts';
-import { endSession, requireSession, sessionUser, startSession } from '../session.ts';
+import {
+  endSession,
+  optionalSession,
+  requireSession,
+  sessionUser,
+  startSession,
+} from '../session.ts';
 
 const DEFAULT_SETTINGS = { memory: 65536, iterations: 3 } as const;
 const PAGE = 50;
@@ -98,21 +112,110 @@ async function limitSignIn(c: Context<AppEnv>, sql: Sql, email: string): Promise
   await limit(sql, await emailHash(c, email), 'auth.address');
 }
 
-/** Sensitive changes ask for the password again, so an unlocked, unattended browser is not enough. */
-async function confirmPassword(
+/**
+ * The second step for people who use an authenticator app. Only reached after the password or the
+ * recovery key was right, so it tells a stranger nothing about an account.
+ */
+async function checkSecondFactor(
+  c: Context<AppEnv>,
+  sql: Sql,
+  person: SignedIn,
+  code: string | undefined,
+): Promise<void> {
+  if (!person.authenticator) return;
+  if (code === undefined) throw new AppError('second_factor_needed');
+  const key = c.get('config').HASH_KEY;
+  await limit(sql, await keyedHash(key, 'second factor', person.userId), 'auth.factor');
+  if (code.length === 6) {
+    await refuseReuse(c, sql, person.userId, code);
+    if (await person.checkAuthenticator(person.authenticator, code)) return;
+  } else {
+    const hash = await backupCodeHash(c, person.userId, code);
+    const [row] = await call(
+      () => sql<{ used: boolean }[]>`select api.use_backup_code(${person.userId}, ${hash}) as used`,
+    );
+    if (row?.used) return;
+  }
+  throw new AppError('invalid_second_factor');
+}
+
+/** An app's code stays valid for a while, so someone who saw it being typed could use it again. */
+async function refuseReuse(
+  c: Context<AppEnv>,
+  sql: Sql,
+  userId: string,
+  code: string,
+): Promise<void> {
+  const used = await keyedHash(c.get('config').HASH_KEY, 'used code', `${userId}:${code}`);
+  try {
+    await limit(sql, used, 'auth.code_used');
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'rate_limited') {
+      throw new AppError('invalid_second_factor');
+    }
+    throw error;
+  }
+}
+
+/** Someone already signed in only unlocks their page again, and gave the second step before. */
+async function alreadyIn(c: Context<AppEnv>, sql: Sql, userId: string): Promise<boolean> {
+  const session = await optionalSession(c);
+  if (!session) return false;
+  try {
+    return (await sessionUser(sql, session, 'full')) === userId;
+  } catch (error) {
+    if (error instanceof AppError && ['unauthenticated', 'forbidden'].includes(error.code)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+const backupCodeHash = (c: Context<AppEnv>, userId: string, code: string): Promise<Uint8Array> =>
+  keyedHash(c.get('config').HASH_KEY, 'backup code', `${userId}:${code}`);
+
+/** 50 random bits each. Without i, l, o and u, which are easy to misread. */
+const BACKUP_ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz';
+const BACKUP_CODES = 10;
+
+async function newBackupCodes(c: Context<AppEnv>, sql: Sql, userId: string): Promise<string[]> {
+  const codes = Array.from({ length: BACKUP_CODES }, () =>
+    Array.from(crypto.getRandomValues(new Uint8Array(10)), (byte) =>
+      BACKUP_ALPHABET.charAt(byte % BACKUP_ALPHABET.length),
+    ).join(''),
+  );
+  const hashes = await Promise.all(codes.map((code) => backupCodeHash(c, userId, code)));
+  const joined = new Uint8Array(hashes.flatMap((hash) => [...hash]));
+  await call(() => sql`select api.set_backup_codes(${userId}, ${joined})`);
+  return codes.map((code) => `${code.slice(0, 5)}-${code.slice(5)}`);
+}
+
+/**
+ * Sensitive changes ask for the password again, and the second step if there is one, so an unlocked,
+ * unattended browser is not enough.
+ */
+async function confirmPerson(
   c: Context<AppEnv>,
   sql: Sql,
   auth: Identity,
-  authSecret: string,
-): Promise<{ session: Uint8Array; userId: string }> {
+  confirmed: { currentAuthSecret: string; secondFactor?: string | undefined },
+): Promise<{ session: Uint8Array; userId: string; email: string; person: SignedIn }> {
   const session = await requireSession(c);
   const userId = await sessionUser(sql, session, 'full');
-  const email = await auth.emailOf(userId);
+  const { email } = await auth.find(userId);
   await limitSignIn(c, sql, email);
-  if ((await auth.checkPassword(email, authSecret)) !== userId) {
+  const person = await auth.checkPassword(email, confirmed.currentAuthSecret);
+  if (person?.userId !== userId) {
+    person?.close();
     throw new AppError('invalid_credentials');
   }
-  return { session, userId };
+  try {
+    await checkSecondFactor(c, sql, person, confirmed.secondFactor);
+  } catch (error) {
+    person.close();
+    throw error;
+  }
+  return { session, userId, email, person };
 }
 
 async function hasAccount(sql: Sql, session: Uint8Array): Promise<boolean> {
@@ -132,6 +235,41 @@ async function savePassword(
     () => sql`select api.change_password(${session}, ${recoveryHash}, ${decode(settings.salt)},
       ${settings.memory}, ${settings.iterations}, ${decode(sealedByPassword)})`,
   );
+}
+
+/**
+ * Gives an account its new address. Our own table goes first, because it can refuse an address that is
+ * taken. If Supabase then fails, the old address is put back.
+ */
+async function moveAccount(
+  c: Context<AppEnv>,
+  sql: Sql,
+  auth: Identity,
+  { session, userId, from, to }: { session: Uint8Array; userId: string; from: string; to: string },
+  placeholder: string,
+): Promise<void> {
+  const [owner] = await call(
+    () => sql<{ taken: boolean }[]>`select api.user_has_account(${placeholder}) as taken`,
+  );
+  if (owner?.taken !== false) throw new AppError('address_in_use');
+  const [before, after] = await Promise.all([emailHash(c, from), emailHash(c, to)]);
+  await call(() => sql`select api.change_email(${session}, ${after})`);
+  try {
+    // Asking for the code made an empty user for this address, which would be in the way.
+    await auth.deleteUser(placeholder);
+    await auth.setEmail(userId, to);
+  } catch (error) {
+    await call(() => sql`select api.change_email(${session}, ${before})`);
+    throw error;
+  }
+  await sendEmail(c.get('config'), 'address_changed', {
+    to: from,
+    subject: 'Your Sealhand account has a new email address',
+    text: [
+      'The email address of your Sealhand account was changed, so this one no longer signs in to it.',
+      `If that was not you, answer this email or write to ${c.get('config').OPERATOR_EMAIL ?? 'us'}.`,
+    ].join('\n\n'),
+  });
 }
 
 export const accounts = new Hono<AppEnv>()
@@ -162,7 +300,7 @@ export const accounts = new Hono<AppEnv>()
     const auth = identity(c);
     const userId = await sessionUser(sql, session, 'verified');
     // The hash finds this account at sign-in, so it must come from the address that was verified.
-    if ((await auth.emailOf(userId)) !== body.email) throw new AppError('bad_request');
+    if ((await auth.find(userId)).email !== body.email) throw new AppError('bad_request');
     const { settings, sealedByPassword, authSecret } = body.password;
     const [hash, recoveryHash] = await Promise.all([
       emailHash(c, body.email),
@@ -181,7 +319,11 @@ export const accounts = new Hono<AppEnv>()
         ${decode(body.signingPublicKey)}, ${recoveryHash},
         ${JSON.stringify(body.accepted)}::text::jsonb)`,
     );
-    await startSession(c, sql, userId, 'full');
+    const full = await startSession(c, sql, userId, 'full');
+    if (body.sealedProfile !== undefined) {
+      const sealed = decode(body.sealedProfile);
+      await call(() => sql`select api.save_profile(${full}, ${sealed})`);
+    }
     return c.body(null, 201);
   })
 
@@ -207,12 +349,19 @@ export const accounts = new Hono<AppEnv>()
   })
 
   .post('/sign-in', async (c) => {
-    const { email, authSecret } = await readJson(c.req.raw, signInRequest);
+    const { email, authSecret, secondFactor } = await readJson(c.req.raw, signInRequest);
     const { sql } = services(c.get('config'));
     await limitSignIn(c, sql, email);
-    const userId = await evenly(EVEN_MS, identity(c).checkPassword(email, authSecret));
-    if (!userId) throw new AppError('invalid_credentials');
-    const session = await startSession(c, sql, userId, 'full');
+    const person = await evenly(EVEN_MS, identity(c).checkPassword(email, authSecret));
+    if (!person) throw new AppError('invalid_credentials');
+    try {
+      if (!(await alreadyIn(c, sql, person.userId))) {
+        await checkSecondFactor(c, sql, person, secondFactor);
+      }
+    } finally {
+      person.close();
+    }
+    const session = await startSession(c, sql, person.userId, 'full');
     const [row] = await call(() => sql<VaultRow[]>`select * from api.get_vault(${session})`);
     if (!row) throw new AppError('invalid_credentials');
     return c.json(toVault(row));
@@ -237,22 +386,176 @@ export const accounts = new Hono<AppEnv>()
   })
 
   .post('/reset-password', async (c) => {
-    const { recoveryToken, password } = await readJson(c.req.raw, resetPasswordRequest);
+    const { recoveryToken, password, secondFactor } = await readJson(
+      c.req.raw,
+      resetPasswordRequest,
+    );
     const session = await requireSession(c);
     const { sql } = services(c.get('config'));
     await limit(sql, session, 'auth.recover');
     const userId = await sessionUser(sql, session, 'verified');
-    // Checks the recovery key first: a stranger with only the inbox must not reach the next line.
-    await savePassword(sql, session, await hashToken(recoveryToken), password);
-    await identity(c).setPassword(userId, password.authSecret);
-    await startSession(c, sql, userId, 'full');
+    const hash = await hashToken(recoveryToken);
+    // A stranger with only the inbox must not get past this line.
+    const [known] = await call(
+      () => sql`select 1 from api.get_vault_for_recovery(${session}, ${hash})`,
+    );
+    if (!known) throw new AppError('wrong_recovery_key');
+    const auth = identity(c);
+    const { email, authenticator } = await auth.find(userId);
+    if (authenticator) {
+      const person = await auth.actAs(email);
+      try {
+        await checkSecondFactor(c, sql, person, secondFactor);
+      } finally {
+        person.close();
+      }
+    }
+    await savePassword(sql, session, hash, password);
+    await auth.setPassword(userId, password.authSecret);
+    const full = await startSession(c, sql, userId, 'full');
+    // Also repairs an account whose last change of address stopped halfway.
+    const address = await emailHash(c, email);
+    await call(() => sql`select api.change_email(${full}, ${address})`);
     return c.body(null, 204);
   })
 
   .get('/', async (c) => {
     const session = await requireSession(c);
-    const userId = await sessionUser(services(c.get('config')).sql, session, 'full');
-    return c.json<z.infer<typeof accountResponse>>({ email: await identity(c).emailOf(userId) });
+    const { sql } = services(c.get('config'));
+    const userId = await sessionUser(sql, session, 'full');
+    const [[row], { email, authenticator }] = await Promise.all([
+      call(
+        () => sql<{ profile: Uint8Array | null; codes_left: number }[]>`
+          select api.get_profile(${session}) as profile,
+            api.backup_codes_left(${userId}) as codes_left`,
+      ),
+      identity(c).find(userId),
+    ]);
+    if (!row) throw new AppError('unauthenticated');
+    return c.json<AccountResponse>({
+      email,
+      sealedProfile: row.profile && encode(row.profile),
+      authenticator: authenticator !== null,
+      backupCodesLeft: row.codes_left,
+    });
+  })
+
+  /** The page calls this while someone is using it. Everything else leaves the idle clock alone. */
+  .post('/active', async (c) => {
+    const session = await requireSession(c);
+    const { sql } = services(c.get('config'));
+    await call(() => sql`select api.touch_session(${session})`);
+    return c.body(null, 204);
+  })
+
+  .put('/profile', async (c) => {
+    const { sealedProfile } = await readJson(c.req.raw, saveProfileRequest);
+    const session = await requireSession(c);
+    const { sql } = services(c.get('config'));
+    await call(() => sql`select api.save_profile(${session}, ${decode(sealedProfile)})`);
+    return c.body(null, 204);
+  })
+
+  .get('/overview', async (c) => {
+    const session = await requireSession(c);
+    const { sql } = services(c.get('config'));
+    const [row] = await call(
+      () =>
+        sql<
+          {
+            active_links: number;
+            opened_this_week: number;
+            inbox_waiting: number;
+            used_bytes: string;
+            max_bytes: string;
+            has_inbox: boolean;
+          }[]
+        >`select * from api.get_overview(${session})`,
+    );
+    if (!row) throw new AppError('unauthenticated');
+    return c.json<OverviewResponse>({
+      activeLinks: row.active_links,
+      openedThisWeek: row.opened_this_week,
+      inboxWaiting: row.inbox_waiting,
+      usedBytes: Number(row.used_bytes),
+      maxBytes: Number(row.max_bytes),
+      hasInbox: row.has_inbox,
+    });
+  })
+
+  .post('/authenticator', async (c) => {
+    const body = await readJson(c.req.raw, authenticatorRequest);
+    const { sql } = services(c.get('config'));
+    const { person } = await confirmPerson(c, sql, identity(c), body);
+    try {
+      if (person.authenticator) throw new AppError('conflict');
+      return c.json<AuthenticatorSetup>(await person.addAuthenticator());
+    } finally {
+      person.close();
+    }
+  })
+
+  .post('/authenticator/confirm', async (c) => {
+    const { currentAuthSecret, code } = await readJson(c.req.raw, confirmAuthenticatorRequest);
+    const { sql } = services(c.get('config'));
+    const { person, userId } = await confirmPerson(c, sql, identity(c), { currentAuthSecret });
+    try {
+      if (person.authenticator || !person.unconfirmed) throw new AppError('conflict');
+      // Made first, so that nobody can end up with an authenticator and no way around it. Without an
+      // authenticator they open nothing.
+      const codes = await newBackupCodes(c, sql, userId);
+      await refuseReuse(c, sql, userId, code);
+      if (!(await person.checkAuthenticator(person.unconfirmed, code))) {
+        throw new AppError('invalid_second_factor');
+      }
+      return c.json<z.infer<typeof backupCodesResponse>>({ codes });
+    } finally {
+      person.close();
+    }
+  })
+
+  .post('/authenticator/backup-codes', async (c) => {
+    const body = await readJson(c.req.raw, authenticatorRequest);
+    const { sql } = services(c.get('config'));
+    const { person, userId } = await confirmPerson(c, sql, identity(c), body);
+    person.close();
+    if (!person.authenticator) throw new AppError('conflict');
+    const codes = await newBackupCodes(c, sql, userId);
+    return c.json<z.infer<typeof backupCodesResponse>>({ codes });
+  })
+
+  .post('/authenticator/remove', async (c) => {
+    const body = await readJson(c.req.raw, authenticatorRequest);
+    const { sql } = services(c.get('config'));
+    const auth = identity(c);
+    const { person, userId } = await confirmPerson(c, sql, auth, body);
+    person.close();
+    if (person.authenticator) await auth.removeAuthenticator(userId, person.authenticator);
+    await call(() => sql`select api.set_backup_codes(${userId}, ${new Uint8Array()})`);
+    return c.body(null, 204);
+  })
+
+  .post('/email', async (c) => {
+    const body = await readJson(c.req.raw, changeEmailRequest);
+    const { sql } = services(c.get('config'));
+    const auth = identity(c);
+    const { session, userId, email, person } = await confirmPerson(c, sql, auth, body);
+    person.close();
+    if (body.email === email) throw new AppError('bad_request');
+    await limitSignIn(c, sql, body.email);
+    const placeholder = await auth.verifyCode(body.email, body.code);
+    if (!placeholder) throw new AppError('invalid_code');
+    const work = moveAccount(
+      c,
+      sql,
+      auth,
+      { session, userId, from: email, to: body.email },
+      placeholder,
+    );
+    // Goes on when the page is closed, because stopping halfway would leave two addresses.
+    c.executionCtx.waitUntil(work.catch(() => undefined));
+    await work;
+    return c.body(null, 204);
   })
 
   .get('/legal', async (c) => {
@@ -283,10 +586,11 @@ export const accounts = new Hono<AppEnv>()
   })
 
   .post('/password', async (c) => {
-    const { currentAuthSecret, password } = await readJson(c.req.raw, changePasswordRequest);
+    const { password, ...confirmed } = await readJson(c.req.raw, changePasswordRequest);
     const { sql } = services(c.get('config'));
     const auth = identity(c);
-    const { session, userId } = await confirmPassword(c, sql, auth, currentAuthSecret);
+    const { session, userId, person } = await confirmPerson(c, sql, auth, confirmed);
+    person.close();
     await savePassword(sql, session, null, password);
     await auth.setPassword(userId, password.authSecret);
     return c.body(null, 204);
@@ -295,7 +599,8 @@ export const accounts = new Hono<AppEnv>()
   .post('/recovery-key', async (c) => {
     const body = await readJson(c.req.raw, changeRecoveryKeyRequest);
     const { sql } = services(c.get('config'));
-    const { session } = await confirmPassword(c, sql, identity(c), body.currentAuthSecret);
+    const { session, person } = await confirmPerson(c, sql, identity(c), body);
+    person.close();
     const hash = await hashToken(body.recoveryToken);
     await call(
       () =>
@@ -305,10 +610,11 @@ export const accounts = new Hono<AppEnv>()
   })
 
   .post('/delete', async (c) => {
-    const { currentAuthSecret } = await readJson(c.req.raw, deleteAccountRequest);
+    const body = await readJson(c.req.raw, deleteAccountRequest);
     const { sql } = services(c.get('config'));
     const auth = identity(c);
-    const { userId } = await confirmPassword(c, sql, auth, currentAuthSecret);
+    const { userId, person } = await confirmPerson(c, sql, auth, body);
+    person.close();
     await auth.deleteUser(userId);
     await endSession(c, sql);
     return c.body(null, 204);

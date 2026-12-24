@@ -1,9 +1,11 @@
 /** A signed-in person's inbox, receipts and confirmed payees. */
 import {
   addPayeeRequest,
+  addSentNoteRequest,
   type ListInboxResponse,
   type listPayeesResponse,
   type ListReceiptsResponse,
+  type ListSentNotesResponse,
   type myInboxResponse,
   type openInboxItemResponse,
   setInboxRequest,
@@ -56,21 +58,25 @@ export const accountItems = new Hono<AppEnv>()
         sql<
           {
             id: string;
+            state: ListInboxResponse['items'][number]['state'];
             sealed_identity: Uint8Array;
             sealed_metadata: Uint8Array;
             size_bytes: string;
             opens: number;
+            opened_at: Date | null;
             created_at: Date;
             expires_at: Date;
           }[]
-        >`select * from api.list_inbox(${session}, ${before}, ${PAGE})`,
+        >`select * from api.list_received(${session}, ${before}, ${PAGE})`,
     );
     const items = rows.map((row) => ({
       id: row.id,
+      state: row.state,
       sealedIdentity: encode(row.sealed_identity),
       sealedMetadata: encode(row.sealed_metadata),
       size: Number(row.size_bytes),
       opens: row.opens,
+      openedAt: row.opened_at?.toISOString() ?? null,
       createdAt: row.created_at.toISOString(),
       expiresAt: row.expires_at.toISOString(),
     }));
@@ -93,6 +99,48 @@ export const accountItems = new Hono<AppEnv>()
     const session = await requireSession(c);
     const { sql } = services(c.get('config'));
     await call(() => sql`select api.remove_inbox_item(${session}, ${id})`);
+    return c.body(null, 204);
+  })
+
+  /** Takes something that has ended out of the history. */
+  .delete('/inbox/history/:id', async (c) => {
+    const id = parse(shareId, c.req.param('id'));
+    const session = await requireSession(c);
+    const { sql } = services(c.get('config'));
+    await call(() => sql`select api.forget_inbox_item(${session}, ${id})`);
+    return c.body(null, 204);
+  })
+
+  .get('/sent-notes', async (c) => {
+    const session = await requireSession(c);
+    const before = parse(z.iso.datetime().nullable(), c.req.query('before') ?? null);
+    const { sql } = services(c.get('config'));
+    const rows = await call(
+      () => sql<{ id: string; sealed: Uint8Array; created_at: Date }[]>`
+        select * from api.list_sent_notes(${session}, ${before}, ${PAGE})`,
+    );
+    const notes = rows.map((row) => ({
+      id: row.id,
+      sealed: encode(row.sealed),
+      createdAt: row.created_at.toISOString(),
+    }));
+    const next = notes.length === PAGE ? (notes.at(-1)?.createdAt ?? null) : null;
+    return c.json<ListSentNotesResponse>({ notes, next });
+  })
+
+  .post('/sent-notes', async (c) => {
+    const { id, sealed } = await readJson(c.req.raw, addSentNoteRequest);
+    const session = await requireSession(c);
+    const { sql } = services(c.get('config'));
+    await call(() => sql`select api.add_sent_note(${session}, ${id}, ${decode(sealed)})`);
+    return c.body(null, 201);
+  })
+
+  .delete('/sent-notes/:id', async (c) => {
+    const id = parse(shareId, c.req.param('id'));
+    const session = await requireSession(c);
+    const { sql } = services(c.get('config'));
+    await call(() => sql`select api.remove_sent_note(${session}, ${id})`);
     return c.body(null, 204);
   })
 
