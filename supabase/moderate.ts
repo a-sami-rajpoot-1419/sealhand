@@ -3,7 +3,7 @@
  * API, so there is none to attack.
  */
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { open as openFile, readFile } from 'node:fs/promises';
+import { open as openFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { FileMetadata } from '@sealhand/crypto';
@@ -106,10 +106,15 @@ async function review(sql: postgres.Sql, id: string): Promise<string> {
   mkdirSync(REVIEW_FOLDER, { recursive: true, mode: 0o700 });
   const path = join(REVIEW_FOLDER, `${id}.suspect`);
   rmSync(path, { force: true });
-  const file = await openFile(path, 'wx', 0o600);
+  const file = await openFile(path, 'wx+', 0o600);
+  let text: string | null = null;
   try {
     const content = await decryptFile(storedParts(id, first.part_count), identity, metadata);
     for await (const chunk of content) await file.write(chunk);
+    if (isText(metadata)) {
+      const { buffer } = await file.read({ buffer: Buffer.alloc(metadata.size), position: 0 });
+      text = buffer.toString('utf8');
+    }
   } catch (error) {
     // A partly checked file must not look like a finished one.
     rmSync(path, { force: true });
@@ -123,8 +128,7 @@ async function review(sql: postgres.Sql, id: string): Promise<string> {
     `  Name: ${plain(metadata.name)}`,
     `  Type: ${plain(metadata.type || 'not given')}, ${metadata.size} bytes`,
   ];
-  if (isText(metadata)) {
-    const text = await readFile(path, 'utf8');
+  if (text !== null) {
     lines.push(`  Text: ${plain(text.slice(0, TEXT_SHOWN))}${text.length > TEXT_SHOWN ? '…' : ''}`);
   }
   lines.push('Our copy goes within 15 minutes. Delete yours when you have decided.');
