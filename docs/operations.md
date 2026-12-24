@@ -66,6 +66,9 @@ Merge a pull request into `main`. Two rules under **Settings > Rules** guard it:
 People without write access also need approval before their pull requests run any check. Someone who is added
 as a collaborator does not, but still needs the owner's approval to merge.
 
+A third rule, **release tags**, has no exceptions either: a tag that starts with `v` cannot be moved or deleted.
+The files of a published release cannot be changed. To correct a version, publish a new one.
+
 The last job in [ci.yml](../.github/workflows/ci.yml) waits for all checks, then:
 
 1. applies new migrations. They only add, so the version that is online keeps working;

@@ -1,6 +1,6 @@
 # Changelog
 
-Nothing has been released yet. This is what the first version will contain.
+The live site always runs the latest `main`. No numbered version has been published yet.
 
 ## Unreleased
 
