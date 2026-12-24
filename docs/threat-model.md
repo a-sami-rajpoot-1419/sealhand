@@ -4,7 +4,7 @@ What Sealhand protects, from whom, and where that ends. **No outside party has a
 
 ## What we protect
 
-File contents, names and types, payment details and who the payee is, account keys, link secrets and
+File and text contents, names and types, payment details and who the payee is, account keys, link secrets and
 passwords.
 
 ## From whom
@@ -27,7 +27,8 @@ passwords.
 - **Take back a file** that someone has opened. Revoking a link stops later openings.
 - **Prove who opened a file.** A receipt shows that someone with the key did.
 - **Prove who owns a bank account.** We check the form of the number only.
-- **Look for malware.** We cannot see inside files. People can report a link.
+- **Look for malware.** We cannot see inside files. People can report a link, and may share the key of that one
+  file so that a person can check it.
 - **Recover an account** when both the password and the recovery key are lost.
 - **Hide who talks to whom** from us completely. We store networks only as keyed hashes that expire, but
   requests pass through Cloudflare and Supabase, which see addresses.

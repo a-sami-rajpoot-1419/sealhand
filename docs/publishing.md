@@ -21,6 +21,18 @@ A new help article or legal document appears in the lists, the sitemap and the t
   within 5 days and to privacy requests within a month, a person who reads every report, and 30 days' notice
   before closing.
 
+## Being found by search engines
+
+The build writes titles, descriptions, structured data and `sitemap.xml`. No search engine lists a new site by
+itself quickly, so its owner has to ask:
+
+1. Open Google Search Console, add a property of the type **URL prefix** with the address of the site.
+2. Choose the **HTML tag** check. Put the tag in the `<head>` of `apps/web/index.html` and publish.
+3. Press **Verify**, then hand in `sitemap.xml` under **Sitemaps**.
+4. Bing Webmaster Tools can take all of this over from Google.
+
+Being listed can take days to weeks, and nobody can promise a place.
+
 ## Changing a legal document
 
 The database keeps the version and SHA-256 of every published text, and which versions each account

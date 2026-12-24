@@ -29,6 +29,7 @@ All codes are in `packages/shared/src/errors.ts`. Limits per network and hour ar
 | `GET /api/shares/:id/parts/:n`  | Downloads one part with that token                  |
 | `POST /api/shares/:id/receipt`  | Adds the signed receipt of an opening to the log    |
 | `POST /api/shares/:id/report`   | Reports a harmful file                              |
+| `GET /api/shares/:id/status`    | Says what became of it, for whoever made it         |
 | `DELETE /api/shares/:id`        | Stops a link, for whoever made it                   |
 
 ## Accounts

@@ -49,6 +49,19 @@ The share's age key is sealed with the wrap key. The server stores SHA-256 hashe
 - It counts a wrong password only if the link token is right, so someone without the link cannot lock
   it.
 - It never has the secret, so it cannot test password guesses by itself.
+- After 20 wrong passwords in a row it ends the link for good.
+
+## Texts
+
+A text is sent as a file of the type `application/vnd.sealhand.text`, up to 256 KiB of UTF-8. The page shows it
+as plain characters, never as markup. Anything that is not valid UTF-8 or too long is saved as a file.
+
+## Reports with a key
+
+Someone who has opened a file may choose to share its key with the person who checks reports. Their browser
+encrypts the share id and the age key of that one file, as an age file, to the public key `REPORT_RECIPIENT`.
+The private half is only on the operator's computer. On opening, the share id must match, so a key cannot be
+moved to another report.
 
 ## Files locked with only a password
 
