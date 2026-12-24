@@ -1,12 +1,13 @@
-import { code as codeSchema, email as emailSchema } from '@sealhand/shared';
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type SubmitEvent, useEffect, useState } from 'react';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
 import { TextField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
 import { OPERATOR } from '@/content/site';
+import { useField } from '@/hooks/use-field';
 import { useTask } from '@/hooks/use-task';
 import { api } from '@/lib/api';
+import { cleanEmail, codeProblem, emailProblem } from '@/lib/checks';
 
 const RESEND_SECONDS = 30;
 
@@ -17,23 +18,17 @@ interface EmailCodeProps {
 
 /** Proves someone can read an inbox. Used to sign up and to recover an account. */
 export function EmailCode({ title, onVerified }: EmailCodeProps) {
-  const [email, setEmail] = useState('');
+  const email = useField(emailProblem);
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const { busy, error, run } = useTask();
-  const input = useRef<HTMLInputElement>(null);
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    const parsed = emailSchema.safeParse(email);
-    if (!parsed.success) {
-      setProblem('Enter a full email address, like name@example.com.');
-      input.current?.focus();
-      return;
-    }
+    if (email.complain()) return;
+    const address = cleanEmail(email.read());
     void run(async () => {
-      await api.sendCode(parsed.data);
-      setSentTo(parsed.data);
+      await api.sendCode(address);
+      setSentTo(address);
     });
   };
 
@@ -54,19 +49,14 @@ export function EmailCode({ title, onVerified }: EmailCodeProps) {
       <h2 className="text-2xl font-semibold">{title}</h2>
       <FormError message={error} />
       <TextField
-        ref={input}
+        {...email.props}
         label="Email"
         type="email"
+        placeholder="ana@gmail.com"
         autoComplete="username"
-        value={email}
-        error={problem}
         help="We send an 8-digit code to check that it is yours."
-        onValue={(value) => {
-          setEmail(value);
-          setProblem(null);
-        }}
       />
-      <Button type="submit" size="lg" className="w-full" aria-disabled={busy}>
+      <Button type="submit" size="lg" className="w-full" busy={busy} disabled={!email.ready}>
         {busy ? 'Sending' : 'Email me a code'}
       </Button>
     </form>
@@ -80,12 +70,10 @@ interface EnterCodeProps {
 }
 
 function EnterCode({ email, onVerified, onChangeEmail }: EnterCodeProps) {
-  const [code, setCode] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const code = useField(codeProblem);
   const [wait, setWait] = useState(RESEND_SECONDS);
   const [resent, setResent] = useState(false);
   const { busy, error, run } = useTask();
-  const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (wait === 0) return;
@@ -99,14 +87,9 @@ function EnterCode({ email, onVerified, onChangeEmail }: EnterCodeProps) {
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    const parsed = codeSchema.safeParse(code.replace(/\s/g, ''));
-    if (!parsed.success) {
-      setProblem('The code is 8 digits.');
-      input.current?.focus();
-      return;
-    }
+    if (code.complain()) return;
     void run(async () => {
-      const { hasAccount } = await api.verifyCode(email, parsed.data);
+      const { hasAccount } = await api.verifyCode(email, code.read().replace(/\s/g, ''));
       onVerified(email, hasAccount);
     });
   };
@@ -116,7 +99,7 @@ function EnterCode({ email, onVerified, onChangeEmail }: EnterCodeProps) {
       await api.sendCode(email);
       setWait(RESEND_SECONDS);
       setResent(true);
-      setCode('');
+      code.set('');
     });
   };
 
@@ -130,20 +113,15 @@ function EnterCode({ email, onVerified, onChangeEmail }: EnterCodeProps) {
       </div>
       <FormError message={error} />
       <TextField
-        ref={input}
+        {...code.props}
         label="8-digit code"
+        placeholder="12345678"
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={12}
         className="font-mono text-xl tracking-[0.2em]"
-        value={code}
-        error={problem}
-        onValue={(value) => {
-          setCode(value);
-          setProblem(null);
-        }}
       />
-      <Button type="submit" size="lg" className="w-full" aria-disabled={busy}>
+      <Button type="submit" size="lg" className="w-full" busy={busy} disabled={!code.ready}>
         {busy ? 'Checking' : 'Continue'}
       </Button>
       <div className="flex flex-wrap gap-2">
