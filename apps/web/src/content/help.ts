@@ -46,9 +46,15 @@ export const HELP: readonly HelpArticle[] = [
         ],
       },
       {
+        q: 'Someone gave me their inbox link. How do I send to it?',
+        a: [
+          'Open the link and choose what to send, or turn on "Send to an inbox link" when you send something and paste it there. You get no link to pass on, because it goes straight into their inbox. They can open it as often as they like until they delete it, for 7 days at most. With an account you can see whether they opened it, and take it back.',
+        ],
+      },
+      {
         q: 'How do I receive files from other people?',
         a: [
-          'Make an [inbox link](/account/inbox) in your account and give it to them. They can send to you without an account, and only you can open what they send.',
+          'Make an [inbox link](/account/inbox) in your account and give it to them. They can send to you without an account, and only you can open what they send. Your inbox also keeps a history of what arrived.',
         ],
       },
     ],
@@ -130,7 +136,9 @@ export const HELP: readonly HelpArticle[] = [
       },
       {
         q: 'Which accounts can I send?',
-        a: ['An IBAN, a US or UK bank account, and a Bitcoin or Ethereum address.'],
+        a: [
+          'An IBAN, a US or UK bank account, and a Bitcoin or Ethereum address. We check that these are well formed. For anything else, such as a mobile wallet, choose "Something else" and describe it in your own words. We cannot check that for typing errors.',
+        ],
       },
     ],
   },
@@ -143,7 +151,7 @@ export const HELP: readonly HelpArticle[] = [
       {
         q: 'Where do I find it?',
         a: [
-          'In [your sent files](/account), under the file. You can save it and give it to others.',
+          'In [your sent files](/account/sent), under the file. You can save it and give it to others.',
         ],
       },
       {
@@ -188,6 +196,30 @@ export const HELP: readonly HelpArticle[] = [
         q: 'I lost both. What now?',
         a: [
           'Your account cannot be opened any more. Links you already sent keep working until they expire. Write to {email} and we can delete the account, so that you can make a new one with the same address.',
+        ],
+      },
+      {
+        q: 'Can I ask for a second step when I sign in?',
+        a: [
+          'Yes. In [Settings](/account/settings), set up an authenticator app by scanning a picture or typing a key, and enter the code it shows. From then on we ask for a code when you sign in, and before you change your email, password, recovery key or this setting. You can switch it off again there.',
+        ],
+      },
+      {
+        q: 'I lost the phone with my authenticator app.',
+        a: [
+          'Use one of the ten backup codes you saved when you set it up. Each works once. Then switch the app off in Settings and set it up on your new phone. Without a phone and without a backup code we cannot let you in, because we have no safe way to tell you from someone else.',
+        ],
+      },
+      {
+        q: 'Why was I signed out?',
+        a: [
+          'After 15 minutes without a click, a key or a scroll we sign you out in every tab, so that nobody else can use your account on a computer you left. We warn you a minute before. A file that is being sent or opened counts as activity.',
+        ],
+      },
+      {
+        q: 'Can I change my email address?',
+        a: [
+          'Yes, in [Settings](/account/settings). We ask for your password, and send a code to the new address. Your files, your inbox link and your recovery key stay the same.',
         ],
       },
       {

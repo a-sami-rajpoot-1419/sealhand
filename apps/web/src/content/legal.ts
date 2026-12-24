@@ -148,7 +148,8 @@ export const LEGAL: readonly LegalDocument[] = [
           [
             'Your files and texts, their names and their types.',
             'Payment details, and the payees you confirmed.',
-            'The labels in your history, and messages sent to your inbox.',
+            'Your first and last name, and your country if you choose one.',
+            'The labels in your history, messages sent to your inbox, and your list of what you sent to the inboxes of others.',
             'Your password and your recovery key. These never reach us at all.',
           ],
           'There is one exception. Someone who can open a file, such as the person you sent it to, may report it and choose to give us its key. A person can then open that one file to check the report. We cannot open any other file with that key.',
@@ -162,10 +163,13 @@ export const LEGAL: readonly LegalDocument[] = [
             'About each file: its size, when it was sent, when it expires, how often it was opened and whether it has a password. Without an account this is deleted about a day after the file. With an account it stays in your history until you delete the account.',
             'The encrypted files: until they expire, reach their number of openings, or you stop them. They are then deleted, normally within an hour. A file that was reported together with its key is kept until we have checked it, at most 7 days after the report.',
             'Receipts for files sent from an account: until you delete the account. A public log keeps a fingerprint of each receipt for good. It contains no name, address or file, and cannot be turned back into one.',
-            'Your sign-in: 14 days, or until you sign out.',
+            'Your name and country, locked with your own key: until you delete the account.',
+            'What arrived in your inbox: its size, its dates and whether you opened it stay in your history for 180 days, or until you remove the entry. We also keep your own list of what you sent to the inboxes of others for 180 days. It is locked with your key and not linked to the file.',
+            'If you switch on an authenticator app: the secret it shares with us, and a code made from each of your backup codes, until you switch it off or delete the account.',
+            'Your sign-in: until you sign out or do nothing for 15 minutes, and never longer than 14 days. We keep the time of your last activity for this.',
             'Your network address: not stored as it is. We turn it into a code with a secret key, to limit abuse, and delete that code after about 2 days.',
-            'Reports about harmful files, with your email address if you give one: 180 days. The key of the reported file, if you share it: until we have checked the file, at most 7 days.',
-            'A copy of a reported file that we opened to check it: only on the computer of the person who checks it, until the report is decided.',
+            'Reports about harmful files, with your email address if you give one: 180 days. Each one is also sent to our own mailbox by email. The key of the reported file, if you share it: until we have checked the file, at most 7 days.',
+            'A reported file that we open to check it: only in the browser or on the computer of the person who checks it, until the report is decided.',
             'Blocked senders, as a code made from the network or email address: until 90 days after the block ends.',
             'Which version of the terms you accepted, and when: until you delete the account.',
           ],
@@ -193,7 +197,7 @@ export const LEGAL: readonly LegalDocument[] = [
       {
         title: 'Your rights',
         body: [
-          'Depending on where you live, you can ask for a copy of your data, have it corrected or deleted, limit or object to its use, or take it elsewhere. In Settings you can download your data and delete your account yourself. For anything else, write to {email}. We answer within one month.',
+          'Depending on where you live, you can ask for a copy of your data, have it corrected or deleted, limit or object to its use, or take it elsewhere. In Settings you can change your name and email address, download your data and delete your account yourself. For anything else, write to {email}. We answer within one month.',
           'You can also complain to the data protection authority where you live.',
         ],
       },
@@ -213,16 +217,19 @@ export const LEGAL: readonly LegalDocument[] = [
     id: 'cookies',
     title: 'Cookies and browser storage',
     summary:
-      'Sealhand uses one cookie, to keep you signed in. There is no tracking or advertising.',
+      'Sealhand uses one cookie for visitors, to keep you signed in. There is no tracking or advertising.',
     sections: [
       {
         title: 'The whole list',
         body: [
           [
-            '__Host-session, a cookie. It keeps you signed in, and is set when you confirm your email address or sign in. It lasts 15 minutes while you sign up and 14 days after that.',
+            '__Host-session, a cookie. It keeps you signed in, and is set when you confirm your email address or sign in. It lasts 15 minutes while you sign up. After that it ends when you sign out or do nothing for 15 minutes, and after 14 days at the latest.',
             'signed-in, in browser storage. It remembers that you may have a sign-in cookie, so the page knows whether to ask. It stays until you sign out.',
+            'last-active, in browser storage. It is the time you last did something while signed in, so that all your tabs can sign you out together after 15 minutes.',
+            'reloaded-at, in browser storage. It is set only when a part of the site did not load, so that the page tries again once and not over and over. It ends with the tab.',
             'theme, in browser storage. It remembers light or dark colours, and is set only when you press that button.',
-            'A download helper. This is a small part of our site that your browser keeps, so that large files can go straight to your disk.',
+            'A helper that your browser keeps, with a copy of our public pages. It sends large files straight to your disk, and shows the site when your connection fails. It keeps no file and no link of yours.',
+            '__Host-review, a cookie. Only the person who checks reports gets it, for one hour.',
           ],
         ],
       },
@@ -263,6 +270,7 @@ export const LEGAL: readonly LegalDocument[] = [
         title: 'What we do',
         body: [
           'A person reads every report. If it holds up, the link stops at once and the file is deleted. We block the sender only after a person has opened the file and seen that it breaks the [rules](/legal/acceptable-use), because anyone can claim something about a file that we cannot see. If you gave an email address, we may write back with a question or the result.',
+          'The report reaches that person by email, with a link that starts one review of that one file and then stops working. A shared key lets them open the file once, also when its own link is used up.',
         ],
       },
       {
@@ -299,7 +307,7 @@ export const LEGAL: readonly LegalDocument[] = [
       {
         title: 'Brevo',
         body: [
-          'Sendinblue SAS, trading as Brevo, France. It delivers our emails with sign-in codes. It sees your email address and that message. It never receives files or links.',
+          'Sendinblue SAS, trading as Brevo, France. It delivers our emails. For a sign-in code it sees your email address and that message. For a report it sees what the report says, including an email address left in it, because we send reports to our own mailbox. It never receives files, or the links and keys that open them.',
         ],
       },
       {

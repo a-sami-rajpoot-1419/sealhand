@@ -44,6 +44,10 @@ listed under [Accepted](#accepted).
 - **Prompt injection:** nothing here uses AI. If that changes, a model must only ever receive text that the
   user chose to send it, and its output must never decide what someone may open.
 
+- **Skipping the second step:** signing in, recovering and all sensitive changes check it on the server. Wrong
+  codes are limited per account and per network, and a backup code works once even when used twice at once.
+- **Using a review link twice, or for another file:** both are refused in the database, and tested.
+
 ## Accepted
 
 | Severity | Risk                                                                                                                          | Why it stays                                                                                                               |
@@ -55,6 +59,7 @@ listed under [Accepted](#accepted).
 | Limit    | A blocked sender can come back with another network or address.                                                               | There is no way to know who someone is without asking for much more personal data.                                         |
 | Limit    | We cannot scan sealed files. A report can be checked only when the reporter shares the key of that file.                      | The point of the product is that we cannot look inside.                                                                    |
 | Limit    | Someone who has a link with a password can end it with 20 wrong tries.                                                        | They could open it without the password otherwise. The sender sees why it ended and sends a new link.                      |
+| Limit    | The site cannot be reached on some networks that block Encrypted Client Hello, which `workers.dev` always uses.               | It cannot be switched off there. After a first visit the public pages open anyway. An own domain would solve it.           |
 | Limit    | A hacked server could send altered code that steals keys.                                                                     | Published hashes let anyone check the site, and saved files open without us. Neither protects a person who does not check. |
 
 On the hosted database, checked on 23 December 2026: all 18 tables refuse the Worker's own login, connections
@@ -64,11 +69,24 @@ Not checked yet: processing time on Cloudflare, and what the host really logs.
 
 ## Handling reports
 
-Reports arrive in the database and in the log as `abuse_reported`. **Nobody is notified**, so the operator
-has to look regularly:
+Each report is emailed to the operator: the reason, what the reporter wrote, their address if they left one,
+the size, date and state of the file, and a link to **/review**. That page shows the same, opens the file if its key was
+shared, and offers three decisions: dismiss, take down, or take down and block.
+
+- The link's code is after the `#`, so it is in no server log. The database stores only its hash.
+- It works once. Only the browser that started the review can go on, for one hour. If the hour ends
+  without a decision, the page can send a new link, only to the operator's own address.
+- It reaches one file. The person reviewing pastes `REPORT_KEY` into the page, which keeps it in memory and
+  never sends it. A link alone opens nothing.
+- The file can be opened once, also when its own link is used up. The start of a text is shown. Anything else can
+  only be saved, with the ending `.suspect`.
+- What a reporter wrote is shown as plain text, in the email marked with `>`.
+
+The same from the operator's computer, for example when an email got lost:
 
 ```bash
 pnpm live:moderate reports
+pnpm live:moderate link <link or id>
 pnpm live:moderate open <link or id>
 pnpm live:moderate takedown <link or id>
 pnpm live:moderate block <link or id>
@@ -95,7 +113,7 @@ most 100 MB. Blocks are stored as keyed hashes. Reports are deleted after 180 da
 
 Someone who was blocked by mistake writes to the public address, and `unblock` ends it.
 
-There is no admin page. The command needs `.env.production`, on the operator's own computer.
+There is no admin account. The command needs `.env.production`, on the operator's own computer.
 
 ## Checking a live site
 
