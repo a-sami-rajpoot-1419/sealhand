@@ -1,13 +1,22 @@
 # Security policy
 
-Sealhand is not released yet and no outside party has audited it.
+**Please report a problem privately**, not in a public issue or pull request:
 
-**Please report a problem privately**, not in a public issue: use
-[Report a vulnerability](https://github.com/a-sami-rajpoot-1419/sealhand/security/advisories/new) on
-GitHub. Say what you did, what happened and what you expected. We aim to answer within 5 days.
+- on GitHub: [Report a vulnerability](https://github.com/a-sami-rajpoot-1419/sealhand/security/advisories/new), or
+- by email, without a GitHub account: abdulsamibinanwar2205@gmail.com.
 
-You may test on your own copy, which [README.md](README.md) explains how to run. Please do not open other
-people's files, overload a live site, or publish a problem before it is fixed.
+Say what you found, how to repeat it and what someone could do with it. We reply within 5 days and tell you
+what we plan to do. We cannot pay rewards.
 
-What we already know: [docs/threat-model.md](docs/threat-model.md) and
-[docs/security-review.md](docs/security-review.md). There is no reward program.
+**What is covered:** the code in this repository and the live site,
+https://sealhand.abdulsamibinanwar.workers.dev. Only the latest version gets fixes.
+
+**Testing:** your own copy is best, and [README.md](README.md) explains how to run it. The
+[rules for testing the live site](https://sealhand.abdulsamibinanwar.workers.dev/legal/security) are short: use
+only your own accounts and files, do not overload it, and give us 90 days to fix a problem before you publish it.
+
+To report a harmful file someone sent you, use the
+[report form](https://sealhand.abdulsamibinanwar.workers.dev/report) instead.
+
+No outside party has audited Sealhand. What we already know is in
+[docs/threat-model.md](docs/threat-model.md) and [docs/security-review.md](docs/security-review.md).
