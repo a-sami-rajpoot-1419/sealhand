@@ -1,6 +1,7 @@
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { createBrowserRouter, matchRoutes, RouterProvider } from 'react-router';
 import { App } from './app.tsx';
+import { loadOtherPages } from './lib/load-page.ts';
 import { routes } from './routes.tsx';
 import './index.css';
 
@@ -31,3 +32,21 @@ const app = (
 // and otherwise says what is wrong.
 if (root.hasChildNodes() && (await loadPage())) hydrateRoot(root, app);
 else createRoot(root).render(app);
+
+/** Registers the helper that keeps pages for a bad connection, once this page has everything it needs. */
+function prepareForBadConnections(): void {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/download-worker.js').catch((error: unknown) => {
+      // eslint-disable-next-line no-console -- the site works without it, for example in private windows
+      console.warn('Pages are not kept for a bad connection', error);
+    });
+  }
+  void loadOtherPages();
+}
+if (import.meta.env.PROD) {
+  const whenIdle = (): void => {
+    setTimeout(prepareForBadConnections, 1500);
+  };
+  if (document.readyState === 'complete') whenIdle();
+  else window.addEventListener('load', whenIdle, { once: true });
+}

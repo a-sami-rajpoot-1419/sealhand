@@ -28,3 +28,6 @@
 
 /account-deleted
   X-Robots-Tag: noindex
+
+/review
+  X-Robots-Tag: noindex

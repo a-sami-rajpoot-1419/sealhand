@@ -22,6 +22,7 @@
   --color-destructive: var(--alarm);
   --color-destructive-foreground: var(--sheet);
   --color-success: var(--moss);
+  --color-attention: var(--amber);
   --color-border: var(--crease);
   --color-input: var(--edge);
   --color-ring: var(--focus);
@@ -61,6 +62,7 @@
   --focus: #25327a;
   --alarm: #b01e3c;
   --moss: #146c4a;
+  --amber: #7d4a00;
   --wax-light: #ff7a4d;
   --wax: #e5401c;
   --wax-deep: #a92508;
@@ -87,6 +89,7 @@
   --focus: var(--marigold);
   --alarm: #ff9fae;
   --moss: #8ddcb6;
+  --amber: #ffd27a;
 }
 
 @layer base {
@@ -148,6 +151,51 @@
 .seal-pressed {
   transform: rotate(-6deg);
   animation: press 420ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* A page is on its way: a line across the window, and a spinner in the link that was pressed. */
+@keyframes load {
+  from {
+    transform: scaleX(0.04);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}
+
+.loading-line {
+  transform-origin: left;
+  animation: load 4s cubic-bezier(0.1, 0.7, 0.3, 1) both;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+a[aria-busy='true']::after {
+  content: '';
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-left: 0.45em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.1em;
+  animation: turn 700ms linear infinite;
+}
+
+/* Browsers fill in saved passwords without telling the page. Starting this empty animation does. */
+@keyframes autofilled {
+  from {
+    outline-color: inherit;
+  }
+}
+
+input:autofill {
+  animation: autofilled 1ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

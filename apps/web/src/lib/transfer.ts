@@ -1,4 +1,5 @@
 import { LIMITS, partCount } from '@sealhand/shared';
+import { whileWorking } from './activity';
 import { api } from './api';
 
 interface Sealed {
@@ -8,7 +9,14 @@ interface Sealed {
 }
 
 /** Sends the parts of a file whose space is already reserved, then marks it ready. */
-export async function uploadSealed(
+export const uploadSealed = (
+  sealed: Sealed,
+  manageToken: string,
+  signal: AbortSignal,
+  onProgress: (done: number) => void,
+): Promise<void> => whileWorking(upload(sealed, manageToken, signal, onProgress));
+
+async function upload(
   { id, body, sealedMetadata }: Sealed,
   manageToken: string,
   signal: AbortSignal,
@@ -24,7 +32,10 @@ export async function uploadSealed(
   await api.completeShare(id, sealedMetadata, manageToken, signal);
 }
 
-export async function downloadSealed(
+export const downloadSealed = (...of: Parameters<typeof download>): Promise<Blob> =>
+  whileWorking(download(...of));
+
+async function download(
   id: string,
   size: number,
   grantToken: string,

@@ -3,3 +3,4 @@
 /account /app 200
 /account/* /app 200
 /account-deleted /app 200
+/review /app 200
