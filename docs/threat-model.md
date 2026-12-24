@@ -9,15 +9,18 @@ passwords.
 
 ## From whom
 
-| Someone who                              | Can                                                    | Cannot                                            |
-| ---------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- |
-| Reads the network                        | See that a person uses the site                        | Read or change anything, unless TLS is broken     |
-| Copies our database and storage          | See sizes, times and keyed hashes                      | Open a file, or an account with a good password   |
-| Runs the server, but serves honest code  | Delete files, refuse service, see addresses and emails | Open files, or test passwords without the link    |
-| Runs the server and **changes the code** | Steal keys of everyone who then uses the site          | Open earlier files whose keys never return to it  |
-| Has a link                               | Open the file, or guess its password within limits     | Guess without limit                               |
-| Changes bank details in an email         | Send a different link                                  | Pass the six words, if they are compared by phone |
-| Opens a page of another site             | Nothing                                                | Act with a visitor's session                      |
+| Someone who                               | Can                                                    | Cannot                                            |
+| ----------------------------------------- | ------------------------------------------------------ | ------------------------------------------------- |
+| Reads the network                         | See that a person uses the site                        | Read or change anything, unless TLS is broken     |
+| Copies our database and storage           | See sizes, times and keyed hashes                      | Open a file, or an account with a good password   |
+| Runs the server, but serves honest code   | Delete files, refuse service, see addresses and emails | Open files, or test passwords without the link    |
+| Runs the server and **changes the code**  | Steal keys of everyone who then uses the site          | Open earlier files whose keys never return to it  |
+| Has a link                                | Open the file, or guess its password within limits     | Guess without limit                               |
+| Changes bank details in an email          | Send a different link                                  | Pass the six words, if they are compared by phone |
+| Knows an account's password               | Sign in, unless an authenticator app is set up         | Get past the app without the phone or a code      |
+| Finds a computer someone walked away from | Use the open account for up to 15 minutes              | Change password, email or keys without them       |
+| Reads the operator's mailbox              | Read reports, and decide one whose link is unused      | Open a reported file without `REPORT_KEY`         |
+| Opens a page of another site              | Nothing                                                | Act with a visitor's session                      |
 
 ## What we cannot do
 

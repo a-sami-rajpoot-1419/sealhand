@@ -15,7 +15,17 @@ import {
   toBase64Url,
 } from '@sealhand/crypto';
 import type { Page } from '@playwright/test';
-import { chooseFile, contentOf, expect, nameOf, signUp, test, textFile } from './fixtures.ts';
+import {
+  accountTab,
+  chooseFile,
+  contentOf,
+  expect,
+  nameOf,
+  signUp,
+  test,
+  testWithRoutes,
+  textFile,
+} from './fixtures.ts';
 
 const IBAN = 'DE89 3704 0044 0532 0130 00';
 const OTHER_IBAN = 'GB82 WEST 1234 5698 7654 32';
@@ -28,7 +38,7 @@ const sixWords = async (page: Page, heading: string): Promise<string[]> => {
 };
 
 async function sendDetails(page: Page, iban: string): Promise<{ link: string; words: string[] }> {
-  await page.getByRole('link', { name: 'My files' }).click();
+  await accountTab(page, 'Overview').click();
   await page.getByRole('link', { name: 'Send payment details' }).click();
   await page.getByLabel('Name on the account').fill('Harbour Joinery Ltd');
   await page.getByLabel('IBAN', { exact: true }).fill(iban);
@@ -85,7 +95,7 @@ test('payment details are confirmed by phone, and a later change raises a warnin
   await expect(other.getByLabel('IBAN')).toHaveCount(0);
 
   // The sender can read the words again later.
-  await page.getByRole('link', { name: 'My files' }).click();
+  await accountTab(page, 'Sent files').click();
   await page
     .getByRole('button', { name: /^Six words for/ })
     .last()
@@ -98,8 +108,9 @@ test('payment details with a mistyped number are not sent', async ({ page }) => 
   await page.getByRole('link', { name: 'Send payment details' }).click();
   await page.getByLabel('Name on the account').fill('Harbour Joinery Ltd');
   await page.getByLabel('IBAN', { exact: true }).fill(IBAN.replace('89', '98'));
-  await page.getByRole('button', { name: 'Seal and get link' }).click();
-  await expect(page.getByLabel('IBAN', { exact: true })).toBeFocused();
+  await page.getByLabel('Name on the account').focus();
+  await expect(page.getByText('That IBAN has a typo or is incomplete.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Seal and get link' })).toBeDisabled();
   await expect(page.getByLabel('IBAN', { exact: true })).toHaveAttribute('aria-invalid', 'true');
 });
 
@@ -143,7 +154,7 @@ test('payment details copied from another link are refused', async ({ page, requ
 });
 
 async function makeInbox(page: Page): Promise<string> {
-  await page.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await accountTab(page, 'Inbox').click();
   await page.getByRole('button', { name: 'Make my inbox link' }).click();
   return page.getByLabel('Your inbox link').inputValue();
 }
@@ -155,7 +166,7 @@ test('a stranger sends to an inbox and only the owner opens it', async ({ page, 
   await other.goto(link);
   await chooseFile(other, textFile('lease.txt', 'signed lease'));
   await other.getByLabel('Your name (optional)').fill('Ana');
-  await other.getByLabel('Message (optional)').fill('<b>Page 3</b> needs a signature');
+  await other.getByLabel('Note (optional)').fill('<b>Page 3</b> needs a signature');
   await other.getByRole('button', { name: 'Seal and send' }).click();
   await expect(other.getByRole('heading', { name: 'Delivered' })).toBeFocused();
 
@@ -169,6 +180,10 @@ test('a stranger sends to an inbox and only the owner opens it', async ({ page, 
   await other.getByRole('button', { name: 'Take it back' }).click();
   await expect(other.getByRole('heading', { name: 'Taken back' })).toBeFocused();
   await page.getByRole('button', { name: 'Check for new files' }).click();
+  // What was opened stays in the history until it is removed there.
+  await expect(page.getByText('Taken back by the sender')).toBeVisible();
+  await expect(page.getByText(/^Opened [A-Z].*\d/)).toBeVisible();
+  await page.getByRole('button', { name: 'Remove lease.txt from the history' }).click();
   await expect(page.getByText('Nothing here yet')).toBeVisible();
 
   await page.getByRole('button', { name: 'New link' }).click();
@@ -180,7 +195,7 @@ test('a stranger sends to an inbox and only the owner opens it', async ({ page, 
 
 test('a text sent to an inbox is shown to its owner', async ({ page, other }) => {
   await signUp(page);
-  await page.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await accountTab(page, 'Inbox').click();
   await page.getByRole('button', { name: 'Make my inbox link' }).click();
   await other.goto(await page.getByLabel('Your inbox link').inputValue());
   await other.getByRole('tab', { name: 'Text' }).click();
@@ -190,23 +205,26 @@ test('a text sent to an inbox is shown to its owner', async ({ page, other }) =>
   await page.getByRole('button', { name: 'Check for new files' }).click();
   await page.getByRole('button', { name: 'Open Message.txt' }).click();
   await expect(page.getByTestId('opened-text')).toHaveText('The gate code is 4711.');
-  await expect(other.getByText('They have opened it.')).toBeVisible();
+  await expect(other.getByText('They have opened it')).toBeVisible();
 });
 
-test('a swapped inbox key is noticed before anything is sent', async ({ page, other }) => {
-  await signUp(page);
-  const link = await makeInbox(page);
-  const { recipient } = await generateKeyPair();
-  await other.route('**/api/inboxes/*', (route) => route.fulfill({ json: { recipient } }));
-  await other.goto(link);
-  await expect(other.getByRole('heading', { name: 'Do not send anything here' })).toBeVisible();
-  await expect(other.locator('input[type=file]')).toHaveCount(0);
-});
+testWithRoutes(
+  'a swapped inbox key is noticed before anything is sent',
+  async ({ page, other }) => {
+    await signUp(page);
+    const link = await makeInbox(page);
+    const { recipient } = await generateKeyPair();
+    await other.route('**/api/inboxes/*', (route) => route.fulfill({ json: { recipient } }));
+    await other.goto(link);
+    await expect(other.getByRole('heading', { name: 'Do not send anything here' })).toBeVisible();
+    await expect(other.locator('input[type=file]')).toHaveCount(0);
+  },
+);
 
 test('a receipt reaches the sender, and a changed copy is caught', async ({ page, other }) => {
   test.slow();
   await signUp(page);
-  await page.getByRole('link', { name: 'Send a file' }).click();
+  await accountTab(page, 'Send').click();
   await chooseFile(page, textFile('plan.txt', 'the plan'));
   await page.getByRole('button', { name: 'Seal and get link' }).click();
   await other.goto(await page.getByLabel('Send this link').inputValue());
@@ -217,7 +235,7 @@ test('a receipt reaches the sender, and a changed copy is caught', async ({ page
   // Publishes the log now, so that the answers do not depend on when that last happened. A saved
   // receipt holds what was published by then.
   expect((await page.request.get('/cdn-cgi/local/scheduled')).ok()).toBe(true);
-  await page.getByRole('link', { name: 'My files' }).click();
+  await accountTab(page, 'Sent files').click();
   await page.getByRole('button', { name: 'Receipts for plan.txt' }).click();
   await expect(page.getByText('The signature and the log entry check out.')).toBeVisible();
   const saving = page.waitForEvent('download');
@@ -237,30 +255,33 @@ test('a receipt reaches the sender, and a changed copy is caught', async ({ page
   await expect(other.getByRole('heading', { name: 'This is not a receipt file' })).toBeVisible();
 });
 
-test('the public log can be recomputed, and a rewritten one is caught', async ({ page, other }) => {
-  test.slow();
-  // The log needs an entry and a checkpoint, which a new database does not have.
-  await signUp(page);
-  await page.getByRole('link', { name: 'Send a file' }).click();
-  await chooseFile(page, textFile('log.txt', 'an entry'));
-  await page.getByRole('button', { name: 'Seal and get link' }).click();
-  await other.goto(await page.getByLabel('Send this link').inputValue());
-  await other.getByRole('button', { name: 'Open it' }).click();
-  await expect(other.getByText(/The sender now has a signed receipt/)).toBeVisible();
-  expect((await page.request.get('/cdn-cgi/local/scheduled')).ok()).toBe(true);
+testWithRoutes(
+  'the public log can be recomputed, and a rewritten one is caught',
+  async ({ page, other }) => {
+    test.slow();
+    // The log needs an entry and a checkpoint, which a new database does not have.
+    await signUp(page);
+    await accountTab(page, 'Send').click();
+    await chooseFile(page, textFile('log.txt', 'an entry'));
+    await page.getByRole('button', { name: 'Seal and get link' }).click();
+    await other.goto(await page.getByLabel('Send this link').inputValue());
+    await other.getByRole('button', { name: 'Open it' }).click();
+    await expect(other.getByText(/The sender now has a signed receipt/)).toBeVisible();
+    expect((await page.request.get('/cdn-cgi/local/scheduled')).ok()).toBe(true);
 
-  await page.goto('/receipts');
-  await page.getByRole('button', { name: 'Recheck the whole log' }).click();
-  await expect(page.getByText(/^All \d+ entries fit/)).toBeVisible();
-  await page.route('**/api/receipts/log?after=0', async (route) => {
-    const response = await route.fetch();
-    const { entries } = (await response.json()) as { entries: string[] };
-    entries[0] = toBase64Url(randomBytes(32));
-    await route.fulfill({ json: { entries } });
-  });
-  await page.getByRole('button', { name: 'Recheck the whole log' }).click();
-  await expect(page.getByText(/The log does not fit checkpoint/)).toBeVisible();
-});
+    await page.goto('/receipts');
+    await page.getByRole('button', { name: 'Recheck the whole log' }).click();
+    await expect(page.getByText(/^All \d+ entries fit/)).toBeVisible();
+    await page.route('**/api/receipts/log?after=0', async (route) => {
+      const response = await route.fetch();
+      const { entries } = (await response.json()) as { entries: string[] };
+      entries[0] = toBase64Url(randomBytes(32));
+      await route.fulfill({ json: { entries } });
+    });
+    await page.getByRole('button', { name: 'Recheck the whole log' }).click();
+    await expect(page.getByText(/The log does not fit checkpoint/)).toBeVisible();
+  },
+);
 
 test('the official age tool opens the saved copy', async ({ page, other }) => {
   const age = process.env.AGE_BIN;

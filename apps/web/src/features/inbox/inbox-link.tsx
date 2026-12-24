@@ -8,6 +8,9 @@ import type { OpenAccount } from '@/features/account/account-actions';
 import { useTask } from '@/hooks/use-task';
 import { api } from '@/lib/api';
 
+const linkOf = (id: string, fingerprint: Bytes): string =>
+  `${window.location.origin}/to/${id}#${toBase64Url(fingerprint)}`;
+
 type Asking = 'replace' | 'off' | null;
 
 /** The link others send to, and the ways to replace it or switch it off. */
@@ -68,10 +71,10 @@ export function InboxLink({ account }: { account: OpenAccount }) {
       <div className="space-y-4">
         <FormError message={error} />
         <p className="max-w-prose">
-          Make a link that anyone can use to send you files, without an account. Each file is locked
-          with your key before it leaves their device.
+          Make your own link and give it to people who want to send you something. They need no
+          account. Each file is locked with your key before it leaves their device.
         </p>
-        <Button disabled={busy} onClick={create}>
+        <Button busy={busy} onClick={create}>
           {busy ? 'Making your link' : 'Make my inbox link'}
         </Button>
       </div>
@@ -82,15 +85,12 @@ export function InboxLink({ account }: { account: OpenAccount }) {
       <div className="flex flex-wrap items-center gap-5">
         <Seal seed={fingerprint} label="The seal of your inbox" className="size-20 shrink-0" />
         <div className="min-w-0 flex-1 basis-60">
-          <CopyField
-            label="Your inbox link"
-            value={`${window.location.origin}/to/${id}#${toBase64Url(fingerprint)}`}
-          />
+          <CopyField label="Your inbox link" value={linkOf(id, fingerprint)} />
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        Post it anywhere. It lets people send to you, never read what you receive. Senders see this
-        same seal.
+        Post it anywhere. People can send to you with it, also without an account of their own, but
+        never read what you receive. Senders see this same seal.
       </p>
       <FormError message={error} />
       {asking ? (
@@ -141,5 +141,35 @@ export function InboxLink({ account }: { account: OpenAccount }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Only the link with its copy button, for the overview. */
+export function InboxLinkCopy({ account }: { account: OpenAccount }) {
+  const { recipient } = account.vault.keys;
+  const [link, setLink] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    const load = async (): Promise<void> => {
+      const [inbox, print] = await Promise.all([api.getInbox(), inboxFingerprint(recipient)]);
+      if (current && inbox.id) setLink(linkOf(inbox.id, print));
+    };
+    load().catch((error: unknown) => {
+      // The inbox page has the link too, and says what is wrong.
+      // eslint-disable-next-line no-console -- otherwise there would be no trace of it
+      console.warn('Could not load the inbox link', error);
+    });
+    return () => {
+      current = false;
+    };
+  }, [recipient]);
+  if (!link) return null;
+  return (
+    <section className="rounded-xl bg-secondary p-5">
+      <CopyField label="Your inbox link" value={link} short />
+      <p className="mt-2 text-sm text-muted-foreground">
+        Give it to people who want to send you something.
+      </p>
+    </section>
   );
 }

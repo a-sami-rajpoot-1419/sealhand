@@ -7,10 +7,10 @@ import { z } from './zod-config.ts';
 export const LEGAL_VERSIONS = {
   terms: '2026-12-25',
   'acceptable-use': '2026-12-25',
-  privacy: '2026-12-25',
-  cookies: '2026-12-23',
-  takedown: '2026-12-25',
-  subprocessors: '2026-12-23',
+  privacy: '2026-12-26',
+  cookies: '2026-12-26',
+  takedown: '2026-12-26',
+  subprocessors: '2026-12-26',
   security: '2026-12-23',
 } as const;
 export type LegalId = keyof typeof LEGAL_VERSIONS;

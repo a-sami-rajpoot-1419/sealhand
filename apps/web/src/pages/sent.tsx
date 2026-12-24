@@ -10,13 +10,20 @@ import type { Label } from '@/features/account/label';
 import { ReceiptList } from '@/features/receipts/receipt-list';
 import { ENDINGS, isEnded, openedText } from '@/features/send/ended';
 import { ConfirmationWords } from '@/components/confirmation-words';
-import { cn } from '@/lib/cn';
+import { StatusChip, type Tone } from '@/components/status-chip';
+import { SentToInboxes } from '@/features/inbox/sent-to-inboxes';
 import { formatDate, formatDeadline, formatSize } from '@/lib/format';
 
 function describe({ state, expiresAt }: Share): { label: string; live: boolean } {
   if (isEnded(state)) return { label: ENDINGS[state].short, live: false };
   if (state === 'uploading') return { label: 'Upload not finished', live: false };
-  return { label: `Active for ${formatDeadline(expiresAt)}`, live: true };
+  return { label: `${formatDeadline(expiresAt)} left`, live: true };
+}
+
+/** Used up is what the sender wanted. A report or a guessed password is worth a look. */
+function endTone({ state }: Share): Tone {
+  if (state === 'removed' || state === 'guessed') return 'bad';
+  return 'plain';
 }
 
 function openings({ opens, maxOpens }: Share): string {
@@ -24,7 +31,7 @@ function openings({ opens, maxOpens }: Share): string {
   return opens === 0 || maxOpens === null || maxOpens === 1 ? times : `${times} of ${maxOpens}`;
 }
 
-export function AccountPage() {
+export function SentPage() {
   const { account } = useAccount();
   const { shares, labels, hasMore, error, loadMore, stop, reload } = useShares();
 
@@ -33,14 +40,9 @@ export function AccountPage() {
       <PageMeta title="Sent files" />
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-4xl font-semibold">Sent files</h1>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild>
-            <Link to="/">Send a file</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/account/payment">Send payment details</Link>
-          </Button>
-        </div>
+        <Button asChild>
+          <Link to="/account/send">Send something new</Link>
+        </Button>
       </div>
 
       <div className="mt-8 space-y-8">
@@ -87,6 +89,7 @@ export function AccountPage() {
             Show older files
           </Button>
         )}
+        {account && <SentToInboxes account={account} />}
       </div>
     </>
   );
@@ -109,7 +112,7 @@ function ShareRow({ share, label: note, locked, onStop }: ShareRowProps) {
   };
   return (
     <li className="py-5">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 md:grid md:grid-cols-[minmax(0,1fr)_11rem_13rem] md:justify-items-start">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,19rem)_12rem] md:justify-items-start">
         <div className="min-w-0 basis-full">
           <h2 className="break-words text-lg font-medium">{name}</h2>
           <p className="text-sm text-muted-foreground">
@@ -117,22 +120,12 @@ function ShareRow({ share, label: note, locked, onStop }: ShareRowProps) {
             {share.hasPassword && ', with a password'}
           </p>
         </div>
-        <div className="text-sm">
-          <p className={cn('font-medium', live ? 'text-success' : 'text-muted-foreground')}>
-            {label}
-          </p>
-          <p className="text-muted-foreground">{openings(share)}</p>
+        <div className="flex flex-wrap gap-2">
+          <StatusChip tone={share.opens > 0 ? 'good' : live ? 'attention' : 'plain'}>
+            {openings(share)}
+          </StatusChip>
+          <StatusChip tone={endTone(share)}>{label}</StatusChip>
         </div>
-        {isEnded(share.state) && share.state !== 'removed' && (
-          <Button asChild variant="outline" size="sm">
-            <Link
-              to={note?.words ? '/account/payment' : '/'}
-              aria-label={`Send a new one instead of ${name}`}
-            >
-              Send a new one
-            </Link>
-          </Button>
-        )}
         {live && step === 'idle' && (
           <Button
             variant="outline"

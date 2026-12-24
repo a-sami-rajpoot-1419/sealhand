@@ -7,6 +7,7 @@ import { accountItems } from './routes/account-items.ts';
 import { accounts } from './routes/accounts.ts';
 import { inboxes } from './routes/inboxes.ts';
 import { receipts } from './routes/receipts.ts';
+import { review } from './routes/review.ts';
 import { shares } from './routes/shares.ts';
 
 export type AppEnv = {
@@ -43,6 +44,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/api/account', accountItems);
   app.route('/api/inboxes', inboxes);
   app.route('/api/receipts', receipts);
+  app.route('/api/review', review);
   app.route('/api/shares', shares);
 
   app.notFound((c) => errorResponse(c, 'not_found'));

@@ -91,7 +91,8 @@ describe('the secret key', () => {
     });
     await store.get('a/0');
     await store.delete(['a/0']);
-    await identity().checkPassword('a@b.co', 'secret');
+    const person = await identity().checkPassword('a@b.co', 'secret');
+    person?.close();
     expect(sent.map((headers) => headers.get('apikey'))).toEqual(['key', 'key', 'key', 'key']);
     const tokens = sent.map((headers) => headers.get('authorization'));
     expect(tokens).toEqual([null, null, null, 'Bearer of-the-visitor']);

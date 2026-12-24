@@ -13,10 +13,10 @@ type Level = keyof typeof LIFETIME;
  * The __Host- prefix makes browsers refuse a cookie set by a subdomain or without HTTPS. Local
  * development has no HTTPS, and Safari then drops Secure cookies, so it uses a plain one.
  */
-function cookie(c: Context<AppEnv>) {
+export function cookie(c: Context<AppEnv>, name: 'session' | 'review' = 'session') {
   const secure = c.get('config').APP_ENV !== 'development';
   return {
-    name: secure ? '__Host-session' : 'session',
+    name: secure ? `__Host-${name}` : name,
     options: { path: '/', httpOnly: true, secure, sameSite: 'Strict' },
   } as const;
 }

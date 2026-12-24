@@ -1,6 +1,15 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { chooseFile, expect, sendFile, signUp, test, textFile } from './fixtures.ts';
+import {
+  accountTab,
+  chooseFile,
+  expect,
+  sendFile,
+  signUp,
+  test,
+  testWithRoutes,
+  textFile,
+} from './fixtures.ts';
 
 test('every page comes with the strict headers', async ({ request }) => {
   for (const path of [
@@ -75,12 +84,12 @@ test('another site cannot show ours inside its page', async ({ page, baseURL, pr
 test('names and messages from strangers are only ever text', async ({ page, other }) => {
   const trap = '<img src=x onerror="document.title=1">';
   await signUp(page);
-  await page.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await accountTab(page, 'Inbox').click();
   await page.getByRole('button', { name: 'Make my inbox link' }).click();
   await other.goto(await page.getByLabel('Your inbox link').inputValue());
   await chooseFile(other, textFile('plain.txt', 'x'));
   await other.getByLabel('Your name (optional)').fill(trap);
-  await other.getByLabel('Message (optional)').fill(`${trap}\u202e`);
+  await other.getByLabel('Note (optional)').fill(`${trap}\u202e`);
   await other.getByRole('button', { name: 'Seal and send' }).click();
   await expect(other.getByRole('heading', { name: 'Delivered' })).toBeVisible();
   await page.getByRole('button', { name: 'Check for new files' }).click();
@@ -114,15 +123,14 @@ test('a harmful file is reported from its page or by its link', async ({ page, o
   });
   await other.goto(link);
   await other.getByText('Report this file').click();
-  await other.getByRole('button', { name: 'Send report' }).click();
-  await expect(other.getByText('Choose what is wrong with it.')).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Send report' })).toBeDisabled();
   await other.getByLabel('A virus or other harmful program').check();
   await other.getByRole('button', { name: 'Send report' }).click();
   await expect(other.getByRole('heading', { name: 'Report received' })).toBeFocused();
 
   await other.getByRole('link', { name: 'Report a file' }).click();
   await other.getByLabel('Link to the file').fill(link.slice(0, -5));
-  await other.getByRole('button', { name: 'Send report' }).click();
+  await other.getByLabel('What should we know? (optional)').focus();
   await expect(other.getByText('Paste the whole link, including the part after #.')).toBeVisible();
   await other.getByLabel('Link to the file').fill(link);
   await other.getByLabel('A scam, or someone pretending to be someone else').check();
@@ -169,21 +177,27 @@ test('the key of a reported file is shared only when the reporter says so', asyn
   expect(JSON.stringify(bodies)).not.toMatch(/AGE-SECRET-KEY/i);
 });
 
-test('a server that never answers is asked again', async ({ page, other, browserName }) => {
-  test.skip(browserName !== 'chromium', 'waits half a minute, and the code is the same everywhere');
-  test.slow();
-  const link = await sendFile(page, textFile('patient.txt', 'x'));
-  let asked = 0;
-  await other.route('**/peek', async (route) => {
-    // The first request is left hanging for ever.
-    if (++asked > 1) await route.continue();
-  });
-  await other.goto(link);
-  await expect(other.getByRole('button', { name: 'Open it' })).toBeVisible({
-    timeout: 45_000,
-  });
-  expect(asked).toBe(2);
-});
+testWithRoutes(
+  'a server that never answers is asked again',
+  async ({ page, other, browserName }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'waits half a minute, and the code is the same everywhere',
+    );
+    test.slow();
+    const link = await sendFile(page, textFile('patient.txt', 'x'));
+    let asked = 0;
+    await other.route('**/peek', async (route) => {
+      // The first request is left hanging for ever.
+      if (++asked > 1) await route.continue();
+    });
+    await other.goto(link);
+    await expect(other.getByRole('button', { name: 'Open it' })).toBeVisible({
+      timeout: 45_000,
+    });
+    expect(asked).toBe(2);
+  },
+);
 
 test('a file gets through a slow connection', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium can slow the network down');

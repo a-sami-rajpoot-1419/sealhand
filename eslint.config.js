@@ -25,6 +25,8 @@ export default tseslint.config(
         Response: 'readonly',
         ReadableStream: 'readonly',
         setTimeout: 'readonly',
+        fetch: 'readonly',
+        caches: 'readonly',
         document: 'readonly',
         localStorage: 'readonly',
         matchMedia: 'readonly',

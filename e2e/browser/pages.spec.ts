@@ -1,4 +1,4 @@
-import { expect, signUp, test } from './fixtures.ts';
+import { accountTab, expect, signUp, test, testWithRoutes } from './fixtures.ts';
 
 /** Reads the finished file, as a search engine or a visitor without scripts would. */
 const titleOf = (html: string): string => /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '';
@@ -55,6 +55,7 @@ test.describe('files served', () => {
       `/to/${id}`,
       '/account',
       '/account/inbox',
+      '/review',
       '/account-deleted',
     ]) {
       const response = await request.get(path, { maxRedirects: 0 });
@@ -131,7 +132,7 @@ test('a finished page is taken over without being drawn again', async ({ page })
   }
 });
 
-test('the chosen colours are there before the page is drawn', async ({ page }) => {
+testWithRoutes('the chosen colours are there before the page is drawn', async ({ page }) => {
   await page.goto('/help');
   await page.evaluate(() => {
     localStorage.setItem('theme', 'dark');
@@ -147,11 +148,13 @@ test('the chosen colours are there before the page is drawn', async ({ page }) =
 test('someone with an account sees that on every page', async ({ page }) => {
   await signUp(page);
   await page.goto('/help/limits');
-  await expect(page.getByRole('link', { name: 'My files' })).toBeVisible();
+  // The page was loaded afresh, so the name is locked again.
+  await page.getByRole('button', { name: 'My account' }).click();
+  await expect(page.getByRole('link', { name: 'Sent files' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
 });
 
-test('new terms are shown until they are accepted', async ({ page }) => {
+testWithRoutes('new terms are shown until they are accepted', async ({ page }) => {
   let pending = ['terms'];
   await page.route('**/api/account/legal', async (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ json: { pending } });
@@ -164,11 +167,11 @@ test('new terms are shown until they are accepted', async ({ page }) => {
   await expect(notice.getByRole('link', { name: 'Terms of service' })).toBeVisible();
   await notice.getByRole('button', { name: 'I agree' }).click();
   await expect(notice).toHaveCount(0);
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await accountTab(page, 'Settings').click();
   await expect(notice).toHaveCount(0);
 });
 
-test('nothing typed is lost while the page is still loading', async ({ page }) => {
+testWithRoutes('nothing typed is lost while the page is still loading', async ({ page }) => {
   let release = (): void => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
   await page.route('**/assets/index-*.js', async (route) => {
@@ -184,10 +187,13 @@ test('nothing typed is lost while the page is still loading', async ({ page }) =
   await expect(email).toHaveValue('someone@example.test');
 });
 
-test('a finished page says so when its code cannot be loaded', async ({ page, problems }) => {
-  // Everything but the first script, as after a dropped connection.
-  await page.route('**/assets/sign-in-*.js', (route) => route.abort());
-  await page.goto('/sign-in');
-  await expect(page.getByRole('heading', { name: 'This page stopped working.' })).toBeVisible();
-  problems.length = 0;
-});
+testWithRoutes(
+  'a finished page says so when its code cannot be loaded',
+  async ({ page, problems }) => {
+    // Everything but the first script, as after a dropped connection.
+    await page.route('**/assets/sign-in-*.js', (route) => route.abort());
+    await page.goto('/sign-in');
+    await expect(page.getByRole('heading', { name: 'This page stopped working.' })).toBeVisible();
+    problems.length = 0;
+  },
+);

@@ -185,6 +185,7 @@ describe('payment accounts', () => {
   it.each([
     { kind: 'iban', iban: 'gb82 west 1234 5698 7654 32' },
     { kind: 'iban', iban: 'DE89370400440532013000' },
+    { kind: 'iban', iban: 'PK36 SCBL 0000 0011 2345 6702' },
     { kind: 'us', routing: '021000021', account: '1234 5678' },
     { kind: 'uk', sortCode: '20-00-00', account: '55779911' },
     // Published examples: the genesis block, Bitcoin wiki, BIP-173, BIP-350 and EIP-55.
@@ -197,6 +198,7 @@ describe('payment accounts', () => {
     },
     { kind: 'ethereum', address: '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed' },
     { kind: 'ethereum', address: '0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359' },
+    { kind: 'other', text: 'Easypaisa 0300 1234567\r\nAna Khan' },
   ])('accepts $kind $iban$routing$sortCode$address', (account) => {
     expect(paymentAccount.safeParse(account).error).toBeUndefined();
   });
@@ -219,8 +221,18 @@ describe('payment accounts', () => {
     { kind: 'ethereum', address: '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1Beaed' },
     { kind: 'ethereum', address: '0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed' },
     { kind: 'other', address: 'x' },
+    { kind: 'other', text: ' \n ' },
+    { kind: 'other', text: 'Pay\u202e here' },
+    { kind: 'other', text: 'x'.repeat(601) },
   ])('refuses $kind $iban$routing$sortCode$address', (account) => {
     expect(paymentAccount.safeParse(account).success).toBe(false);
+  });
+
+  it('says how long an IBAN of its country is', () => {
+    const result = paymentAccount.safeParse({ kind: 'iban', iban: 'PK36SCBL000000112345670' });
+    expect(result.error?.issues.map(({ message }) => message)).toEqual([
+      'An IBAN that starts with PK has 24 characters. This one has 23.',
+    ]);
   });
 
   it('catches every single wrong digit in an IBAN', () => {

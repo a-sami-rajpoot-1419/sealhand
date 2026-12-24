@@ -81,6 +81,9 @@ A random 32-byte **vault key** seals the account's age key, signing key and priv
 key is stored sealed twice: once with the wrap key above and once with a key from the recovery key.
 Changing a password re-seals only the vault key.
 
+The person's name and country, and the list of what they sent to other inboxes, are sealed with the vault key
+as well, each under its own label.
+
 Passwords are normalised to Unicode NFKC. The browser refuses hashing settings weaker than the table
 above, so a hostile server cannot ask for an easily cracked login value.
 
@@ -88,6 +91,10 @@ The **recovery key** is 20 random bytes and a 5-byte checksum in Crockford base3
 `derive(bytes, "recovery/auth")` and its wrap key is `derive(bytes, "recovery/wrap")`.
 
 **If the password and the recovery key are both lost, the data cannot be recovered by anyone.**
+
+**Authenticator apps** protect signing in, not the encryption: they use TOTP (RFC 6238), checked by Supabase
+Auth, whose server has to know the shared secret. The ten backup codes have 50 random bits each. The server
+stores only `HMAC-SHA-256` of them, and each works once.
 
 ## Signatures
 

@@ -1,5 +1,11 @@
 import {
   accountResponse,
+  authenticatorSetup,
+  backupCodesResponse,
+  listSentNotesResponse,
+  overviewResponse,
+  type ReviewAction,
+  reviewResponse,
   AppError,
   type CreateAccountRequest,
   type CreateInboxItemRequest,
@@ -45,6 +51,12 @@ interface RequestOptions {
   retry?: boolean;
   /** Carries part of a file, which takes minutes on a slow connection. */
   bulk?: boolean;
+}
+
+/** The password's login value, and a code when the account uses an authenticator app. */
+export interface Proven {
+  currentAuthSecret: string;
+  secondFactor?: string;
 }
 
 const QUICK_MS = 30_000;
@@ -208,16 +220,23 @@ export const api = {
       json: { email },
       retry: true,
     }),
-  signIn: (email: string, authSecret: string) =>
-    read(vaultResponse, '/account/sign-in', { method: 'POST', json: { email, authSecret } }),
+  signIn: (email: string, proof: Proven) =>
+    read(vaultResponse, '/account/sign-in', {
+      method: 'POST',
+      json: {
+        email,
+        authSecret: proof.currentAuthSecret,
+        ...(proof.secondFactor && { secondFactor: proof.secondFactor }),
+      },
+    }),
   async signOut() {
     await send('/account/sign-out', { method: 'POST', retry: true });
   },
 
   recover: (recoveryToken: string) =>
     read(vaultResponse, '/account/recover', { method: 'POST', json: { recoveryToken } }),
-  async resetPassword(recoveryToken: string, password: NewPassword) {
-    const json = { recoveryToken, password };
+  async resetPassword(recoveryToken: string, password: NewPassword, secondFactor?: string) {
+    const json = { recoveryToken, password, ...(secondFactor && { secondFactor }) };
     await send('/account/reset-password', { method: 'POST', json });
   },
 
@@ -228,19 +247,45 @@ export const api = {
     const json = { accepted: CURRENT_AGREEMENTS };
     await send('/account/legal', { method: 'POST', json, retry: true });
   },
-  async changePassword(currentAuthSecret: string, password: NewPassword) {
-    const json = { currentAuthSecret, password };
-    await send('/account/password', { method: 'POST', json });
+  async changePassword(proof: Proven, password: NewPassword) {
+    await send('/account/password', { method: 'POST', json: { ...proof, password } });
   },
-  async changeRecoveryKey(json: {
-    currentAuthSecret: string;
-    sealedByRecovery: string;
-    recoveryToken: string;
-  }) {
-    await send('/account/recovery-key', { method: 'POST', json });
+  async changeRecoveryKey(
+    proof: Proven,
+    next: { sealedByRecovery: string; recoveryToken: string },
+  ) {
+    await send('/account/recovery-key', { method: 'POST', json: { ...proof, ...next } });
   },
-  async deleteAccount(currentAuthSecret: string) {
-    await send('/account/delete', { method: 'POST', json: { currentAuthSecret } });
+  async changeEmail(proof: Proven, email: string, code: string) {
+    await send('/account/email', { method: 'POST', json: { ...proof, email, code } });
+  },
+  async deleteAccount(proof: Proven) {
+    await send('/account/delete', { method: 'POST', json: proof });
+  },
+  async saveProfile(sealedProfile: string) {
+    await send('/account/profile', { method: 'PUT', json: { sealedProfile }, retry: true });
+  },
+  getOverview: (signal?: AbortSignal) =>
+    read(overviewResponse, '/account/overview', { signal, retry: true }),
+  /** Tells the server that someone is really there. Asking for news on a timer does not count. */
+  async stayActive() {
+    await send('/account/active', { method: 'POST' });
+  },
+
+  setUpAuthenticator: (proof: Proven) =>
+    read(authenticatorSetup, '/account/authenticator', { method: 'POST', json: proof }),
+  confirmAuthenticator: (currentAuthSecret: string, code: string) =>
+    read(backupCodesResponse, '/account/authenticator/confirm', {
+      method: 'POST',
+      json: { currentAuthSecret, code },
+    }),
+  newBackupCodes: (proof: Proven) =>
+    read(backupCodesResponse, '/account/authenticator/backup-codes', {
+      method: 'POST',
+      json: proof,
+    }),
+  async removeAuthenticator(proof: Proven) {
+    await send('/account/authenticator/remove', { method: 'POST', json: proof });
   },
 
   listShares(before: string | null, signal?: AbortSignal) {
@@ -285,6 +330,38 @@ export const api = {
     read(openInboxItemResponse, `/account/inbox/items/${id}/open`, { method: 'POST', retry: true }),
   async removeInboxItem(id: string) {
     await send(`/account/inbox/items/${id}`, { method: 'DELETE', retry: true });
+  },
+  /** Removes an entry whose file is already gone from the history. */
+  async forgetInboxItem(id: string) {
+    await send(`/account/inbox/history/${id}`, { method: 'DELETE', retry: true });
+  },
+
+  listSentNotes(before: string | null, signal?: AbortSignal) {
+    const query = before ? `?${new URLSearchParams({ before }).toString()}` : '';
+    return read(listSentNotesResponse, `/account/sent-notes${query}`, { signal, retry: true });
+  },
+  async addSentNote(id: string, sealed: string) {
+    await send('/account/sent-notes', { method: 'POST', json: { id, sealed } });
+  },
+  async removeSentNote(id: string) {
+    await send(`/account/sent-notes/${id}`, { method: 'DELETE', retry: true });
+  },
+
+  async startReview(token: string) {
+    await send('/review/start', { method: 'POST', json: { token } });
+  },
+  async renewReview(token: string) {
+    await send('/review/renew', { method: 'POST', json: { token } });
+  },
+  getReview: (signal?: AbortSignal) => read(reviewResponse, '/review', { signal, retry: true }),
+  async reviewPart(part: number): Promise<Blob> {
+    return (await send(`/review/parts/${part}`, { retry: true, bulk: true })).blob();
+  },
+  async finishReading() {
+    await send('/review/opened', { method: 'POST', retry: true });
+  },
+  async decideReview(action: ReviewAction) {
+    await send('/review/decide', { method: 'POST', json: { action } });
   },
 
   listPayees: (signal?: AbortSignal) =>

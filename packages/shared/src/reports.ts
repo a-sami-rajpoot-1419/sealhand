@@ -1,5 +1,6 @@
 import { z } from './zod-config.ts';
 import { sealed, token } from './fields.ts';
+import { shareState } from './shares.ts';
 
 export const REPORT_REASONS = ['malware', 'fraud', 'illegal', 'copyright', 'other'] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
@@ -17,6 +18,40 @@ export const reportRequest = z.strictObject({
   sealedKey: sealed(1, 4096).optional(),
 });
 export type ReportRequest = z.infer<typeof reportRequest>;
+
+/** The code in the link that the operator gets by email. */
+export const reviewTokenRequest = z.strictObject({ token });
+
+export const REVIEW_ACTIONS = ['dismiss', 'remove', 'remove_and_block'] as const;
+export const decideReviewRequest = z.strictObject({ action: z.enum(REVIEW_ACTIONS) });
+export type ReviewAction = (typeof REVIEW_ACTIONS)[number];
+
+export const reviewResponse = z.object({
+  shareId: z.string(),
+  /** "gone" means that nothing is left of the file. */
+  state: z.union([shareState, z.literal('gone')]),
+  size: z.number().nullable(),
+  partCount: z.number().nullable(),
+  opens: z.number().nullable(),
+  sentAt: z.iso.datetime().nullable(),
+  sealedMetadata: z.string().nullable(),
+  /** Whether a reporter shared the key and our copy still exists. */
+  canOpen: z.boolean(),
+  /** Whether the file was opened. Only then can its sender be blocked. */
+  checked: z.boolean(),
+  earlierBlocks: z.number(),
+  endsAt: z.iso.datetime(),
+  reports: z.array(
+    z.object({
+      reason: z.enum(REPORT_REASONS),
+      details: z.string().nullable(),
+      contact: z.string().nullable(),
+      createdAt: z.iso.datetime(),
+      sealedKey: z.string().nullable(),
+    }),
+  ),
+});
+export type ReviewResponse = z.infer<typeof reviewResponse>;
 
 /**
  * The public half of the operator's report key. Browsers seal a file's key with it when a reporter

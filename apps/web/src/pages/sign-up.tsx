@@ -1,5 +1,5 @@
 import { AppError } from '@sealhand/shared';
-import { type SubmitEvent, useRef, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
@@ -10,9 +10,11 @@ import { Button } from '@/components/ui/button';
 import { createAccount, type OpenAccount } from '@/features/account/account-actions';
 import { useAccount } from '@/features/account/account-context';
 import { EmailCode } from '@/features/account/email-code';
+import { ProfileFields, useProfileFields } from '@/features/account/profile-fields';
 import { RecoveryKeyCard } from '@/features/account/recovery-key-card';
 import { NewPasswordField } from '@/features/password/new-password-field';
 import { passwordProblem } from '@/features/password/password-rules';
+import { useField } from '@/hooks/use-field';
 import { useTask } from '@/hooks/use-task';
 import { explain } from '@/lib/explain';
 
@@ -70,7 +72,7 @@ export function SignUpPage() {
           </div>
         )}
         {step.name === 'password' && (
-          <ChoosePassword
+          <SetUp
             email={step.email}
             onCreated={(account, recoveryKey) => {
               setStep({ name: 'recovery', email: step.email, account, recoveryKey });
@@ -98,27 +100,22 @@ const explainCreate = (error: unknown): string =>
     ? 'Your account already exists from your first try. Sign in with that password, then make a recovery key in Settings.'
     : explain(error);
 
-interface ChoosePasswordProps {
+interface SetUpProps {
   email: string;
   onCreated: (account: OpenAccount, recoveryKey: string) => void;
 }
 
-function ChoosePassword({ email, onCreated }: ChoosePasswordProps) {
-  const [password, setPassword] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+function SetUp({ email, onCreated }: SetUpProps) {
+  const profile = useProfileFields();
+  const password = useField((value) => passwordProblem(value, 'account', email));
   const { busy, error, run } = useTask();
-  const input = useRef<HTMLInputElement>(null);
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    const found = passwordProblem(password, 'account', email);
-    if (found) {
-      setProblem(found);
-      input.current?.focus();
-      return;
-    }
+    const about = profile.read();
+    if (!about || password.complain()) return;
     void run(async () => {
-      const { account, recoveryKey } = await createAccount(email, password);
+      const { account, recoveryKey } = await createAccount(email, password.read(), about);
       onCreated(account, recoveryKey);
     }, explainCreate);
   };
@@ -126,25 +123,22 @@ function ChoosePassword({ email, onCreated }: ChoosePasswordProps) {
   return (
     <form onSubmit={submit} noValidate className="space-y-6">
       <div>
-        <FocusHeading>Choose a password</FocusHeading>
+        <FocusHeading>Set up your account</FocusHeading>
         <p className="mt-2 text-muted-foreground">
-          It also encrypts your account, so we never receive it and cannot reset it for you.
+          Your name and country are locked with your own key, so we cannot read them. Fields with a{' '}
+          <span className="text-destructive">*</span> are needed.
         </p>
       </div>
       {/* Lets password managers save the right address with the new password. */}
       <input type="email" autoComplete="username" value={email} readOnly hidden />
       <FormError message={error} />
+      <ProfileFields fields={profile} />
       <NewPasswordField
-        ref={input}
+        {...password.props}
         label="Password"
         kind="account"
         email={email}
-        value={password}
-        error={problem}
-        onValue={(value) => {
-          setPassword(value);
-          setProblem(null);
-        }}
+        help="It also encrypts your account, so we never receive it and cannot reset it for you."
       />
       <p className="text-sm text-muted-foreground">
         By creating an account you agree to our{' '}
@@ -161,7 +155,13 @@ function ChoosePassword({ email, onCreated }: ChoosePasswordProps) {
         </Link>{' '}
         says what we store. We set one cookie, to keep you signed in.
       </p>
-      <Button type="submit" size="lg" className="w-full" aria-disabled={busy}>
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        busy={busy}
+        disabled={!profile.ready || !password.ready}
+      >
         {busy ? 'Creating your account' : 'Create account'}
       </Button>
     </form>

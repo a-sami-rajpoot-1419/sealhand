@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, type RouteObject, ScrollRestoration, useLocation } from 'react-router';
+import { LoadingSign } from '@/components/loading-sign';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { IdleGuard } from '@/features/account/idle-guard';
+import { lazyPage } from '@/lib/load-page';
 import { HomePage } from '@/pages/home';
 import { CrashPage, NotFoundPage } from '@/pages/problem';
 
@@ -25,6 +28,8 @@ function Layout() {
   const main = useFocusOnNavigation();
   return (
     <div className="flex min-h-dvh flex-col">
+      <LoadingSign />
+      <IdleGuard />
       <SiteHeader />
       <main ref={main} id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
         <Outlet />
@@ -39,83 +44,89 @@ const pages: RouteObject[] = [
   { index: true, element: <HomePage /> },
   {
     path: 's/:shareId',
-    lazy: async () => ({ Component: (await import('@/pages/receive')).ReceivePage }),
+    lazy: lazyPage(() => import('@/pages/receive'), 'ReceivePage'),
   },
   {
     path: 'to/:inboxId',
-    lazy: async () => ({ Component: (await import('@/pages/inbox-send')).InboxSendPage }),
+    lazy: lazyPage(() => import('@/pages/inbox-send'), 'InboxSendPage'),
   },
   {
     path: 'receipts',
-    lazy: async () => ({ Component: (await import('@/pages/receipts')).ReceiptsPage }),
+    lazy: lazyPage(() => import('@/pages/receipts'), 'ReceiptsPage'),
   },
   {
     path: 'without-sealhand',
-    lazy: async () => ({
-      Component: (await import('@/pages/without-sealhand')).WithoutSealhandPage,
-    }),
+    lazy: lazyPage(() => import('@/pages/without-sealhand'), 'WithoutSealhandPage'),
   },
   {
     path: 'benchmarks',
-    lazy: async () => ({ Component: (await import('@/pages/benchmarks')).BenchmarksPage }),
+    lazy: lazyPage(() => import('@/pages/benchmarks'), 'BenchmarksPage'),
   },
-  { path: 'about', lazy: async () => ({ Component: (await import('@/pages/about')).AboutPage }) },
+  { path: 'about', lazy: lazyPage(() => import('@/pages/about'), 'AboutPage') },
   {
     path: 'report',
-    lazy: async () => ({ Component: (await import('@/pages/report')).ReportPage }),
+    lazy: lazyPage(() => import('@/pages/report'), 'ReportPage'),
   },
-  { path: 'help', lazy: async () => ({ Component: (await import('@/pages/help')).HelpPage }) },
+  { path: 'help', lazy: lazyPage(() => import('@/pages/help'), 'HelpPage') },
   {
     path: 'help/:slug',
-    lazy: async () => ({ Component: (await import('@/pages/help')).HelpArticlePage }),
+    lazy: lazyPage(() => import('@/pages/help'), 'HelpArticlePage'),
   },
-  { path: 'legal', lazy: async () => ({ Component: (await import('@/pages/legal')).LegalPage }) },
+  { path: 'legal', lazy: lazyPage(() => import('@/pages/legal'), 'LegalPage') },
   {
     path: 'legal/:id',
-    lazy: async () => ({ Component: (await import('@/pages/legal')).LegalDocumentPage }),
+    lazy: lazyPage(() => import('@/pages/legal'), 'LegalDocumentPage'),
   },
-  { path: 'lock', lazy: async () => ({ Component: (await import('@/pages/local')).LocalPage }) },
+  { path: 'lock', lazy: lazyPage(() => import('@/pages/local'), 'LocalPage') },
   {
     path: 'sign-up',
-    lazy: async () => ({ Component: (await import('@/pages/sign-up')).SignUpPage }),
+    lazy: lazyPage(() => import('@/pages/sign-up'), 'SignUpPage'),
   },
   {
     path: 'sign-in',
-    lazy: async () => ({ Component: (await import('@/pages/sign-in')).SignInPage }),
+    lazy: lazyPage(() => import('@/pages/sign-in'), 'SignInPage'),
   },
   {
     path: 'recover',
-    lazy: async () => ({ Component: (await import('@/pages/recover')).RecoverPage }),
+    lazy: lazyPage(() => import('@/pages/recover'), 'RecoverPage'),
   },
   {
     path: 'account',
-    lazy: async () => ({
-      Component: (await import('@/features/account/account-layout')).AccountLayout,
-    }),
+    lazy: lazyPage(() => import('@/features/account/account-layout'), 'AccountLayout'),
     children: [
       {
         index: true,
-        lazy: async () => ({ Component: (await import('@/pages/account')).AccountPage }),
+        lazy: lazyPage(() => import('@/pages/overview'), 'OverviewPage'),
+      },
+      {
+        path: 'send',
+        lazy: lazyPage(() => import('@/pages/send'), 'SendPage'),
+      },
+      {
+        path: 'sent',
+        lazy: lazyPage(() => import('@/pages/sent'), 'SentPage'),
       },
       {
         path: 'inbox',
-        lazy: async () => ({ Component: (await import('@/pages/inbox')).InboxPage }),
+        lazy: lazyPage(() => import('@/pages/inbox'), 'InboxPage'),
       },
       {
         path: 'payment',
-        lazy: async () => ({ Component: (await import('@/pages/payment')).PaymentPage }),
+        lazy: lazyPage(() => import('@/pages/payment'), 'PaymentPage'),
       },
       {
         path: 'settings',
-        lazy: async () => ({ Component: (await import('@/pages/settings')).SettingsPage }),
+        lazy: lazyPage(() => import('@/pages/settings'), 'SettingsPage'),
       },
     ],
   },
   {
+    path: 'review',
+    lazy: lazyPage(() => import('@/pages/review'), 'ReviewPage'),
+  },
+  {
     path: 'account-deleted',
-    lazy: async () => ({
-      Component: (await import('@/pages/account-deleted')).AccountDeletedPage,
-    }),
+    lazy: lazyPage(() => import('@/pages/account-deleted'), 'AccountDeletedPage'),
   },
   { path: '*', element: <NotFoundPage /> },
 ];

@@ -14,6 +14,10 @@ const schema = z
     SUPABASE_URL: origin,
     SUPABASE_SECRET_KEY: z.string().min(20),
     HASH_KEY: z.string().min(32),
+    /** Where reports go. Also the sender of our own emails. */
+    OPERATOR_EMAIL: z.email().optional(),
+    /** Without it, reports are stored as always but nobody is emailed about them. */
+    BREVO_API_KEY: z.string().startsWith('xkeysib-').optional(),
   })
   .superRefine((v, ctx) => {
     if (v.APP_ENV === 'development') {

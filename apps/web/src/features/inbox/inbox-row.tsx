@@ -1,7 +1,10 @@
 import { isText, readText } from '@sealhand/crypto';
+import type { InboxState } from '@sealhand/shared';
+import { Clock, Mail, MailOpen, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { FormError } from '@/components/form-error';
 import { KeepLocked } from '@/components/keep-locked';
+import { StatusChip } from '@/components/status-chip';
 import { TextView } from '@/components/text-view';
 import { Seal } from '@/components/seal';
 import { Button } from '@/components/ui/button';
@@ -18,11 +21,23 @@ import { type InboxItem, seedOf } from './use-inbox';
 
 interface InboxRowProps {
   item: InboxItem;
+  onOpened: () => void;
+  /** Deletes the file. */
   onRemove: () => Promise<void>;
+  /** Removes the entry of a file that is already gone. */
+  onForget: () => Promise<void>;
 }
 
-export function InboxRow({ item, onRemove }: InboxRowProps) {
-  const { id, size, opened, createdAt, expiresAt } = item;
+const ENDED: Record<Exclude<InboxState, 'ready'>, string> = {
+  expired: 'Time ran out',
+  deleted: 'Deleted by you',
+  taken_back: 'Taken back by the sender',
+  removed: 'Removed after a report',
+};
+
+export function InboxRow({ item, onOpened, onRemove, onForget }: InboxRowProps) {
+  const { id, state, size, opened, openedAt, createdAt, expiresAt } = item;
+  const ready = state === 'ready';
   const asText = opened !== null && isText(opened.metadata);
   const name = opened ? safeFileName(opened.metadata.name) : 'Unreadable item';
   const verb = asText ? 'Open' : 'Open and save';
@@ -53,6 +68,7 @@ export function InboxRow({ item, onRemove }: InboxRowProps) {
         if (found === null) saveBlob(plain, name);
         else setText(found);
         setLocked(body);
+        onOpened();
       } finally {
         setProgress(null);
       }
@@ -63,11 +79,30 @@ export function InboxRow({ item, onRemove }: InboxRowProps) {
     <li className="space-y-4 py-6">
       <div className="flex items-start gap-4">
         {opened && <Seal seed={seedOf(opened)} className="size-14 shrink-0" />}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h3 className="break-words text-lg font-medium">{name}</h3>
           <p className="text-sm text-muted-foreground">
-            {formatSize(opened?.metadata.size ?? size)}, arrived {formatDate(createdAt)}, deleted in{' '}
-            {formatDeadline(expiresAt)}
+            {formatSize(opened?.metadata.size ?? size)}, arrived {formatDate(createdAt)}
+          </p>
+          <p className="mt-2 flex flex-wrap gap-2">
+            {openedAt ? (
+              <StatusChip tone="good" icon={MailOpen}>
+                Opened {formatDate(openedAt)}
+              </StatusChip>
+            ) : (
+              <StatusChip tone={ready ? 'attention' : 'plain'} icon={Mail}>
+                {ready ? 'New' : 'Never opened'}
+              </StatusChip>
+            )}
+            {state === 'ready' ? (
+              <StatusChip tone="plain" icon={Clock}>
+                {formatDeadline(expiresAt)} left
+              </StatusChip>
+            ) : (
+              <StatusChip tone="plain" icon={Trash2}>
+                {ENDED[state]}
+              </StatusChip>
+            )}
           </p>
           {opened ? (
             <Note {...opened.note} />
@@ -78,10 +113,10 @@ export function InboxRow({ item, onRemove }: InboxRowProps) {
       </div>
       <FormError message={error} />
       <div className="flex flex-wrap gap-2">
-        {opened && (
+        {ready && opened && (
           <Button
             size="sm"
-            disabled={busy}
+            busy={busy && progress !== null}
             aria-label={`${verb} ${name}`}
             onClick={() => {
               save(opened);
@@ -90,13 +125,27 @@ export function InboxRow({ item, onRemove }: InboxRowProps) {
             {progress === null ? verb : `Opening, ${Math.round(progress * 100)}%`}
           </Button>
         )}
-        {asking ? (
+        {!ready ? (
+          <Button
+            variant="outline"
+            size="sm"
+            busy={busy}
+            aria-label={`Remove ${name} from the history`}
+            onClick={() => void run(onForget)}
+          >
+            Remove from history
+          </Button>
+        ) : asking ? (
           <div role="group" aria-label={`Delete ${name} for good?`} className="flex gap-2">
             <Button
               variant="destructive"
               size="sm"
               disabled={busy}
-              onClick={() => void run(onRemove)}
+              onClick={() => {
+                void run(onRemove).then(() => {
+                  setAsking(false);
+                });
+              }}
             >
               Delete for good
             </Button>
@@ -132,7 +181,7 @@ export function InboxRow({ item, onRemove }: InboxRowProps) {
           <KeepLocked name={name} copy={{ body: locked, identity: opened.identity }} />
         </>
       )}
-      <ReportFile target={{ id, secret: null, fileKey: opened?.identity ?? null }} />
+      {ready && <ReportFile target={{ id, secret: null, fileKey: opened?.identity ?? null }} />}
     </li>
   );
 }

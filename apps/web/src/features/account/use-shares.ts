@@ -30,7 +30,7 @@ export function useShares() {
 
   const fail = useCallback(
     (failure: unknown) => {
-      if (failure instanceof AppError && failure.code === 'unauthenticated') expire();
+      if (failure instanceof AppError && failure.code === 'unauthenticated') expire('elsewhere');
       else setError(explain(failure));
     },
     [expire],
@@ -66,7 +66,8 @@ export function useShares() {
         },
         (failure: unknown) => {
           // A missed refresh is tried again soon. Only an ended session needs an answer now.
-          if (failure instanceof AppError && failure.code === 'unauthenticated') expire();
+          if (failure instanceof AppError && failure.code === 'unauthenticated')
+            expire('elsewhere');
         },
       );
     };

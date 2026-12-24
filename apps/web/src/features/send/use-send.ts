@@ -95,7 +95,7 @@ export function useSend() {
           if (!(error instanceof AppError) || error.code !== 'unauthenticated') throw error;
           // The browser still holds a cookie for a session that has ended. Clear it.
           await api.signOut();
-          expire();
+          expire('elsewhere');
           if (status === 'in') {
             throw new SendStopped(
               'You have been signed out. Sign in again, or send without an account.',

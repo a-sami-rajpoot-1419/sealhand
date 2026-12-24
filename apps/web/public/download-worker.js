@@ -1,3 +1,64 @@
+// The site's one service worker. It does two things: it keeps pages for a bad connection, and it saves
+// large files.
+
+// Keeping pages ------------------------------------------------------------------------------
+//
+// Some networks drop a connection every now and then. A page is always fetched fresh, a few times if
+// needed, and the kept copy is only for when all of that fails. Files under /assets have their hash in
+// their name, so a kept one is never out of date. Nothing from /api is kept, and no address of a link.
+const KEPT = 'pages-1';
+const MAX_KEPT = 150;
+const PAUSES_MS = [250, 750];
+/** These addresses belong to one person or one link. They all get the same empty page. */
+const PERSONAL = /^\/(s|to|account|review)(\/|$)/;
+
+async function fetchAgain(request) {
+  for (const pause of PAUSES_MS) {
+    try {
+      return await fetch(request.clone());
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  }
+  return fetch(request);
+}
+
+async function keep(key, response) {
+  const kept = await caches.open(KEPT);
+  await kept.put(key, response);
+  const keys = await kept.keys();
+  await Promise.all(keys.slice(0, -MAX_KEPT).map((old) => kept.delete(old)));
+}
+
+async function pageOrKept(event, key) {
+  try {
+    const response = await fetchAgain(event.request);
+    if (response.ok && response.type === 'basic' && !response.redirected) {
+      event.waitUntil(keep(key, response.clone()));
+    }
+    return response;
+  } catch (error) {
+    const kept = await caches.match(key);
+    if (kept) return kept;
+    throw error;
+  }
+}
+
+async function assetOrFetch(event, key) {
+  const kept = await caches.match(key);
+  if (kept) return kept;
+  const response = await fetchAgain(event.request);
+  if (response.ok) event.waitUntil(keep(key, response.clone()));
+  return response;
+}
+
+async function start() {
+  for (const name of await caches.keys()) if (name !== KEPT) await caches.delete(name);
+  await self.clients.claim();
+}
+
+// Saving files -------------------------------------------------------------------------------
+//
 // Turns pieces from the page into a normal browser download, so a large file goes straight to disk
 // instead of filling memory. A browser may restart this worker at any moment, so nothing is kept here
 // beforehand: when a /download/<id> address is opened, the page that made it is asked for the file.
@@ -6,7 +67,7 @@ const asked = new Map();
 const running = new Map();
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (event) => event.waitUntil(start()));
 
 self.addEventListener('message', ({ data, ports }) => {
   if (data.cancel) {
@@ -41,8 +102,15 @@ const encodeName = (name) =>
   );
 
 self.addEventListener('fetch', (event) => {
-  const id = /^\/download\/([\w-]+)$/.exec(new URL(event.request.url).pathname)?.[1];
+  const { method, mode, url } = event.request;
+  const { origin, pathname } = new URL(url);
+  const id = /^\/download\/([\w-]+)$/.exec(pathname)?.[1];
   if (id) event.respondWith(respond(id));
+  else if (method !== 'GET' || origin !== self.location.origin) return;
+  else if (pathname.startsWith('/assets/')) event.respondWith(assetOrFetch(event, pathname));
+  else if (mode === 'navigate') {
+    event.respondWith(pageOrKept(event, PERSONAL.test(pathname) ? '/app.html' : pathname));
+  }
 });
 
 async function respond(id) {

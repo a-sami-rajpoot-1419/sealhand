@@ -2,7 +2,7 @@
 
 ```
 Browser    React interface, and a worker that does all encryption
-   |       same address, one session cookie
+   |       same address, a session cookie that scripts cannot read
 Worker     Cloudflare: serves the site, and the API under /api
    |       a login that can only call named functions
 Supabase   Postgres, sign-in (Auth) and private storage (ciphertext only)
@@ -38,6 +38,20 @@ The site and the API are one deployment, so they cannot be different versions of
 
 One row lock decides each opening, so 50 people pressing at once on a one-time link give one success.
 
+## Signing in
+
+1. The browser turns the password into a login value, which Supabase Auth checks. With an authenticator app
+   set up, the Worker also needs its code or a backup code before it starts a session.
+2. The page tells the server about real activity at most once a minute. After 15 minutes without any, it signs
+   out all tabs and shows the sign-in page. The database refuses the session after 17 minutes by itself.
+3. Changing the email, password, recovery key or authenticator needs the password again, and the code.
+
+## When the network fails
+
+A service worker keeps the last version of the public pages, so the site opens without a connection. It never
+keeps an answer of the API, a link or a file. A part of the site that does not load is tried again, and then
+the page is reloaded once.
+
 ## Database rules
 
 - Tables are in the private schema `app`. The API's login has no right to read or write any of them.
@@ -56,6 +70,7 @@ One row lock decides each opening, so 50 people pressing at once on a one-time l
 | One worker for site and API              | One address, one deployment, no cross-site calls | Both share the free plan's limits                  |
 | Files wait whole in the browser's memory | Works the same in every browser                  | Fine at 50 MB, but larger limits would need change |
 | Accounts stay unlocked only while open   | Nothing secret is stored in the browser          | The password is needed after a reload              |
+| Reports are reviewed from an email       | No admin account exists that could be stolen     | The operator's mailbox must be kept safe           |
 
 ## Where things are
 

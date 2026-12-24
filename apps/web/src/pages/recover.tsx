@@ -1,5 +1,5 @@
 import { CryptoError } from '@sealhand/crypto';
-import { type SubmitEvent, useRef, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
@@ -10,9 +10,12 @@ import { Button } from '@/components/ui/button';
 import { recoverAccount } from '@/features/account/account-actions';
 import { useAccount } from '@/features/account/account-context';
 import { EmailCode } from '@/features/account/email-code';
+import { isCode, SecondFactorField } from '@/features/account/proof';
 import { NewPasswordField } from '@/features/password/new-password-field';
 import { passwordProblem } from '@/features/password/password-rules';
+import { allFine, useField } from '@/hooks/use-field';
 import { useTask } from '@/hooks/use-task';
+import { secondFactorProblem } from '@/lib/checks';
 import { explain } from '@/lib/explain';
 
 type Step = { name: 'email' } | { name: 'none' } | { name: 'reset'; email: string };
@@ -61,36 +64,40 @@ export function RecoverPage() {
   );
 }
 
+const KEY_TYPO = 'That recovery key has a typo or is incomplete. It has 40 letters and numbers.';
+
+const recoveryKeyProblem = (value: string): string | null => {
+  const clean = value.replace(/[\s-]/g, '');
+  if (!clean) return 'Enter your recovery key.';
+  return /^[a-z0-9]{40}$/i.test(clean) ? null : KEY_TYPO;
+};
+
 function ResetForm({ email }: { email: string }) {
   const { enter } = useAccount();
   const navigate = useNavigate();
-  const [recoveryKey, setRecoveryKey] = useState('');
-  const [password, setPassword] = useState('');
-  const [problems, setProblems] = useState<{ key?: string; password?: string }>({});
+  const recoveryKey = useField(recoveryKeyProblem);
+  const password = useField((value) => passwordProblem(value, 'account', email));
+  const factor = useField(secondFactorProblem);
+  /** Only known after the key was right. */
+  const [withFactor, setWithFactor] = useState(false);
   const { busy, error, run } = useTask();
-  const keyInput = useRef<HTMLInputElement>(null);
-  const passwordInput = useRef<HTMLInputElement>(null);
+  const fields = withFactor ? [recoveryKey, password, factor] : [recoveryKey, password];
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    const weak = passwordProblem(password, 'account', email);
-    if (!recoveryKey.trim() || weak) {
-      setProblems({
-        ...(!recoveryKey.trim() && { key: 'Enter your recovery key.' }),
-        ...(weak && { password: weak }),
-      });
-      (recoveryKey.trim() ? passwordInput : keyInput).current?.focus();
-      return;
-    }
+    if (!allFine(...fields)) return;
     void run(
       async () => {
-        enter(email, await recoverAccount(recoveryKey, password));
+        const code = withFactor ? factor.read() : undefined;
+        enter(email, await recoverAccount(recoveryKey.read(), password.read(), code));
         await navigate('/account', { replace: true });
       },
-      (failure) =>
-        failure instanceof CryptoError && failure.code === 'invalid_input'
-          ? 'That recovery key has a typo or is incomplete. It has 40 letters and numbers.'
-          : explain(failure),
+      (failure) => {
+        if (isCode(failure, 'second_factor_needed')) setWithFactor(true);
+        return failure instanceof CryptoError && failure.code === 'invalid_input'
+          ? KEY_TYPO
+          : explain(failure);
+      },
     );
   };
 
@@ -100,33 +107,24 @@ function ResetForm({ email }: { email: string }) {
       <input type="email" autoComplete="username" value={email} readOnly hidden />
       <FormError message={error} />
       <TextField
-        ref={keyInput}
+        {...recoveryKey.props}
         label="Recovery key"
+        placeholder="XXXX-XXXX-XXXX, and so on"
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
         className="font-mono"
-        value={recoveryKey}
-        error={problems.key ?? null}
         help="Capitals, spaces and dashes do not matter."
-        onValue={(value) => {
-          setRecoveryKey(value);
-          setProblems({});
-        }}
       />
-      <NewPasswordField
-        ref={passwordInput}
-        label="New password"
-        kind="account"
-        email={email}
-        value={password}
-        error={problems.password ?? null}
-        onValue={(value) => {
-          setPassword(value);
-          setProblems({});
-        }}
-      />
-      <Button type="submit" size="lg" className="w-full" aria-disabled={busy}>
+      <NewPasswordField {...password.props} label="New password" kind="account" email={email} />
+      {withFactor && <SecondFactorField field={factor} />}
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        busy={busy}
+        disabled={!fields.every((field) => field.ready)}
+      >
         {busy ? 'Recovering' : 'Set new password'}
       </Button>
       <p className="text-sm text-muted-foreground">

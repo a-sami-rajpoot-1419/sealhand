@@ -7,10 +7,14 @@ The live site always runs the latest `main`. No numbered version has been publis
 - Sending files and texts with links that expire, work once or need a password
 - Seeing whether a link was opened or has ended, without reloading the page
 - One rule set for new passwords, with live hints and suggestions
-- Accounts with a recovery key, a list of sent files, export and deletion
-- Inbox links, signed receipts in a public log, and payment details confirmed with six words
+- Accounts with a name, a recovery key, an overview, a list of sent files, export as CSV or JSON, and deletion
+- Signing in with an authenticator app as a second step, backup codes, and a changeable email address
+- Signing out after 15 minutes without activity, in every tab
+- Inbox links with a history, sending straight to an inbox, signed receipts in a public log, and payment details confirmed with six words
 - Locking files on your own device, and opening everything with the age tool
-- Reporting harmful files, with the choice to let a person check the file, and a command to handle reports
+- Reporting harmful files, with the choice to let a person check the file, an email about
+  each report, and a link in it that starts one review
+- Public pages that open without a connection once they were visited
 - Help and legal pages, with a record of accepted versions
 - Encrypted backups of the database
 - Benchmarks that anyone can repeat

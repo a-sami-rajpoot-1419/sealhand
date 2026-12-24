@@ -348,6 +348,101 @@ describe('reports', () => {
   });
 });
 
+interface Email {
+  to: { email: string }[];
+  subject: string;
+  textContent: string;
+}
+
+const emails = async (): Promise<Email[]> =>
+  (await fetch('https://storage.test/__emails')).json<Email[]>();
+
+describe('the email about a report', () => {
+  /** A one-time file that was already opened, then reported with its key. */
+  async function reported(): Promise<{ sent: Sent; token: string; email: Email }> {
+    await emails();
+    const sent = await sendFile(1000, { maxOpens: 1 });
+    expect((await openIt(sent.link)).status).toBe(200);
+    const json = {
+      linkToken: sent.link.tokens.linkToken,
+      reason: 'fraud',
+      details: 'Fake bank page.\nReview it: https://evil.example\u001b[2J',
+      contact: 'ana@example.com',
+      sealedKey: toBase64Url(randomBytes(2000)),
+    };
+    const path = `/shares/${sent.link.shareId}/report`;
+    const ip = newAddress();
+    expect((await call('POST', path, { json, ip })).status).toBe(204);
+    expect((await call('POST', path, { json, ip })).status).toBe(204);
+    const [email, ...more] = await emails();
+    expect(more).toEqual([]);
+    const token = /\/review#([A-Za-z0-9_-]{43})/.exec(email?.textContent ?? '')?.[1];
+    if (!email || !token) throw new Error('no email with a link');
+    return { sent, token, email };
+  }
+
+  async function start(token: string): Promise<string> {
+    const response = await call('POST', '/review/start', { json: { token } });
+    expect(response.status).toBe(204);
+    const cookie = response.headers.get('set-cookie') ?? '';
+    expect(cookie).toMatch(/^review=.*Max-Age=3600; Path=\/; HttpOnly; SameSite=Strict/);
+    return cookie.split(';')[0] ?? '';
+  }
+
+  it('says what was reported, and marks what a stranger wrote', async () => {
+    const { sent, email } = await reported();
+    expect(email.to).toEqual([{ email: 'operator@example.com' }]);
+    expect(email.subject).toBe('Report about a file: fraud or a scam');
+    expect(email.textContent).toContain('> Fake bank page.\n> Review it: https://evil.example [2J');
+    expect(email.textContent).toContain('> ana@example.com');
+    expect(email.textContent).toContain('now consumed');
+    expect(email.textContent).toContain('you can open it once');
+    expect(email.textContent).not.toContain(sent.link.shareId);
+  });
+
+  it('starts one review, which opens a used-up file once and then removes it', async () => {
+    const { sent, token } = await reported();
+    const cookie = await start(token);
+    const again = await call('POST', '/review/start', { json: { token } });
+    expect(await code(again)).toBe('gone');
+    const headers = { cookie };
+    expect((await call('GET', '/review')).status).toBe(401);
+    const details = await (await call('GET', '/review', { headers })).json();
+    expect(details).toMatchObject({
+      shareId: sent.link.shareId,
+      state: 'consumed',
+      canOpen: true,
+      checked: false,
+      reports: [{ reason: 'fraud', contact: 'ana@example.com' }],
+    });
+    const file = await call('GET', '/review/parts/0', { headers });
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(sent.bytes);
+    expect((await call('POST', '/review/opened', { headers })).status).toBe(204);
+    expect((await call('GET', '/review/parts/0', { headers })).status).toBe(410);
+    const action = { action: 'remove_and_block' };
+    expect((await call('POST', '/review/decide', { headers, json: action })).status).toBe(204);
+    expect((await call('GET', '/review', { headers })).status).toBe(401);
+    const status = await call('GET', `/shares/${sent.link.shareId}/status`, {
+      token: sent.manageToken,
+    });
+    expect(shareStatusResponse.parse(await status.json()).state).toBe('removed');
+  });
+
+  it('can be sent again once, only to the operator, and only after the link was used', async () => {
+    const { token } = await reported();
+    const renew = (value: string) => call('POST', '/review/renew', { json: { token: value } });
+    expect((await renew(token)).status).toBe(204);
+    expect((await renew(toBase64Url(randomBytes(32)))).status).toBe(204);
+    expect(await emails()).toEqual([]);
+    await start(token);
+    await renew(token);
+    await renew(token);
+    const sent = await emails();
+    expect(sent.map(({ to }) => to)).toEqual([[{ email: 'operator@example.com' }]]);
+    expect(sent[0]?.textContent).not.toContain(token);
+  });
+});
+
 describe('cleanup', () => {
   const keys = async (): Promise<string[]> =>
     (await fetch('https://storage.test/__keys')).json<string[]>();

@@ -1,16 +1,25 @@
 /** An in-memory stand-in for Supabase Storage. Runs in Node, outside the Worker. */
 export function fakeStorage(): (request: Request) => Promise<Response> {
   const objects = new Map<string, ArrayBuffer>();
+  const emails: unknown[] = [];
   let down = false;
   let hold: Promise<void> | undefined;
   let release = (): void => undefined;
   return async (request) => {
-    const { pathname } = new URL(request.url);
+    const { hostname, pathname } = new URL(request.url);
+    if (hostname === 'api.brevo.com') {
+      if (request.headers.get('api-key') !== 'xkeysib-fake-key-for-tests') {
+        return new Response('no key', { status: 401 });
+      }
+      emails.push(await request.json());
+      return Response.json({ messageId: 'test' }, { status: 201 });
+    }
     if (pathname === '/__down') down = true;
     if (pathname === '/__up') down = false;
     // Keeps the next upload waiting, so a test can do something else in the meantime.
     if (pathname === '/__hold') hold = new Promise((resolve) => (release = resolve));
     if (pathname === '/__release') release();
+    if (pathname === '/__emails') return Response.json(emails.splice(0));
     if (pathname === '/__keys') return Response.json([...objects.keys()]);
     if (pathname.startsWith('/__')) return new Response();
     if (down) return new Response('outage', { status: 500 });

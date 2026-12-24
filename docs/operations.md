@@ -23,7 +23,9 @@ values, and later says what is missing or looks wrong. It never shows a value or
 
 1. Make an account at [brevo.com](https://www.brevo.com).
 2. `EMAIL_SENDER`: add the address under **Senders** and confirm it with the email Brevo sends.
-3. `BREVO_SMTP_LOGIN` and `BREVO_SMTP_KEY`: **SMTP & API > SMTP**. Generate an SMTP key. An API key does not work.
+3. `BREVO_SMTP_LOGIN` and `BREVO_SMTP_KEY`: **SMTP & API > SMTP**. Generate an SMTP key. An API key does not work here.
+4. `BREVO_API_KEY`: **SMTP & API > API Keys > Generate a new API key**. It is shown once and starts with
+   `xkeysib-`. The Worker uses it to email you each report. Without it, reports only wait in the database.
 
 **What keeps them safe**
 
@@ -41,8 +43,8 @@ You need the keys above, and a Cloudflare account with a `workers.dev` name.
 2. **Database.** `supabase db push --remote=<project reference>`, with `SUPABASE_ACCESS_TOKEN` and
    `SUPABASE_DB_PASSWORD` in the environment. Try it with `--dry-run` first.
 3. **Everything else.** `pnpm --filter @sealhand/api exec wrangler login`, then `pnpm live:setup`. It changes:
-   - Supabase: the email service and text, codes of 15 minutes, limits per visitor, encrypted connections
-     only, and the public data API off;
+   - Supabase: the email service and text, codes of 15 minutes, authenticator apps, limits per visitor,
+     encrypted connections only, and the public data API off;
    - the database password of the restricted `sealhand_api` login;
    - Cloudflare: a Hyperdrive connection that checks the database's certificate and never caches, and the
      Worker's secrets.
@@ -106,13 +108,14 @@ has not been tried.
 The Worker runs a job every 15 minutes. It deletes expired files, forgets unfinished sign-ups, clears old
 counters and publishes a checkpoint of the receipt log.
 
-| Look at                                 | Why                                                  |
-| --------------------------------------- | ---------------------------------------------------- |
-| `pnpm live:moderate reports`, every day | Nobody is notified of a report                       |
-| `cleanup_failed` in the log             | Files are not being deleted                          |
-| `request_failed`, `unhandled_error`     | Something is broken. The log has the request id      |
-| Storage and traffic in Supabase         | New files stop when the shared budget is used up     |
-| The **Watch** workflow on GitHub        | Asks the site every hour, and emails you if it fails |
+| Look at                              | Why                                                  |
+| ------------------------------------ | ---------------------------------------------------- |
+| `pnpm live:moderate reports`, weekly | The email about a report can fail or land in spam    |
+| `email_failed`, `email_not_set_up`   | You were not told about a report                     |
+| `cleanup_failed` in the log          | Files are not being deleted                          |
+| `request_failed`, `unhandled_error`  | Something is broken. The log has the request id      |
+| Storage and traffic in Supabase      | New files stop when the shared budget is used up     |
+| The **Watch** workflow on GitHub     | Asks the site every hour, and emails you if it fails |
 
 ## When something is wrong
 

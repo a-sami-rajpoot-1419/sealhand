@@ -53,6 +53,8 @@ async function supabaseSettings(): Promise<void> {
     mailer_otp_length: 8,
     mailer_otp_exp: 900,
     password_min_length: 32,
+    mfa_totp_enroll_enabled: true,
+    mfa_totp_verify_enabled: true,
     mailer_subjects_magic_link: subject,
     mailer_templates_magic_link_content: template,
     mailer_subjects_confirmation: subject,
@@ -196,6 +198,8 @@ async function databaseConnection(): Promise<string> {
 
 function workerSecrets(): void {
   const names = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'HASH_KEY'];
+  // Optional: without it the site works, but nobody is told about a report.
+  if (process.env.BREVO_API_KEY) names.push('BREVO_API_KEY');
   const values = Object.fromEntries(names.map((name) => [name, setting(name)]));
   wrangler(['secret', 'bulk', '--env', 'production'], JSON.stringify(values));
 }

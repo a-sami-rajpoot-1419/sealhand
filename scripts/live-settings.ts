@@ -68,6 +68,10 @@ const CHECKS: Record<string, (value: string) => string | null> = {
     /^xsmtpsib-\S{20,}$/,
     'must start with xsmtpsib-. An API key does not work',
   ),
+  BREVO_API_KEY: matches(
+    /^xkeysib-\S{20,}$/,
+    'must start with xkeysib-. The SMTP key does not work',
+  ),
   EMAIL_SENDER: matches(/^\S+@\S+\.\S+$/, 'must be an email address'),
   HASH_KEY: matches(/^\S{43,}$/, 'is too short'),
   REPORT_KEY: () =>
@@ -79,9 +83,16 @@ const CHECKS: Record<string, (value: string) => string | null> = {
   API_DATABASE_PASSWORD: matches(/^[0-9a-f]{64}$/, 'must be the generated value'),
 };
 
+/** The site runs without these. */
+const OPTIONAL = new Set(['BREVO_API_KEY']);
+
 const problems: string[] = [];
 for (const [name, check] of Object.entries(CHECKS)) {
   const value = env[name];
+  if (!value && OPTIONAL.has(name)) {
+    say(`empty  ${name}, so no email is sent about reports`);
+    continue;
+  }
   const problem = value ? check(value) : 'is empty';
   if (problem) problems.push(name);
   say(`${problem ? 'TO DO' : 'ok   '}  ${name}${problem ? ` ${problem}` : ''}`);
