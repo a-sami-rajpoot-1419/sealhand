@@ -7,6 +7,30 @@ import { type Bytes, fromBase64Url, fromUtf8, toBase64Url, utf8 } from './bytes.
 import { CryptoError } from './errors.ts';
 import { sign, type SigningKey, verify } from './sign.ts';
 
+/** How long an IBAN is in each country of the SWIFT registry. */
+const IBAN_LENGTHS = new Map(
+  `AD24 AE23 AL28 AT20 AZ28 BA20 BE16 BG22 BH22 BI27 BR29 BY28 CH21 CR22 CY28 CZ24 DE22 DJ27 DK18
+  DO28 EE20 EG29 ES24 FI18 FK18 FO18 FR27 GB22 GE22 GI23 GL18 GR27 GT28 HN28 HR21 HU28 IE22 IL23
+  IQ23 IS26 IT27 JO30 KW30 KZ20 LB28 LC32 LI21 LT20 LU20 LV21 LY25 MC27 MD24 ME22 MK19 MN20 MR27
+  MT31 MU30 NI28 NL18 NO15 OM23 PK24 PL28 PS29 PT25 QA29 RO24 RS22 RU33 SA24 SC31 SD18 SE24 SI19
+  SK24 SM27 SO23 ST25 SV28 TL23 TN24 TR26 UA29 VA22 VG24 XK20 YE30`
+    .split(/\s+/)
+    .map((entry) => [entry.slice(0, 2), Number(entry.slice(2))]),
+);
+
+/** What is wrong with an IBAN without spaces, in words, or null. */
+function ibanProblem(iban: string): string | null {
+  if (!iban) return 'Enter the IBAN.';
+  if (!/^[A-Z]{2}/.test(iban)) return 'An IBAN starts with two letters for the country.';
+  if (!/^[A-Z0-9]+$/.test(iban)) return 'An IBAN has only letters and digits.';
+  // A country may join after this list was written, so an unknown one is only checked for typos.
+  const length = IBAN_LENGTHS.get(iban.slice(0, 2));
+  if (length !== undefined && iban.length !== length) {
+    return `An IBAN that starts with ${iban.slice(0, 2)} has ${length} characters. This one has ${iban.length}.`;
+  }
+  return validIban(iban) ? null : 'That IBAN has a typo or is incomplete.';
+}
+
 /** ISO 7064: letters become numbers, and the whole must leave 1 when divided by 97. */
 function validIban(iban: string): boolean {
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
@@ -55,14 +79,24 @@ function validEthereum(address: string): boolean {
   return expected.join('') === address.slice(2);
 }
 
+/** Invisible characters could make two different texts look the same. */
+const hidden = /[\p{Cc}\p{Cf}]/u;
+const HIDDEN = 'Remove the hidden characters. Type it by hand.';
+
 const compact = z.string().transform((value) => value.replace(/[\s-]/g, ''));
 const upper = compact.transform((value) => value.toUpperCase());
+
+/** The longest description of an account that fits none of the other kinds. */
+export const OTHER_MAX = 600;
 
 /** Spaces and dashes are removed first. The messages are shown next to the field. */
 export const paymentAccount = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('iban'),
-    iban: upper.refine(validIban, 'That IBAN has a typo or is incomplete.'),
+    iban: upper.superRefine((iban, context) => {
+      const message = ibanProblem(iban);
+      if (message) context.addIssue({ code: 'custom', message });
+    }),
   }),
   z.object({
     kind: z.literal('us'),
@@ -88,16 +122,25 @@ export const paymentAccount = z.discriminatedUnion('kind', [
         'That address has a typo. Copy it with its capital letters, which are used to check it.',
       ),
   }),
+  /** Anything else, in the sender's own words. Nothing about it can be checked. */
+  z.object({
+    kind: z.literal('other'),
+    text: z
+      .string()
+      .transform((value) => value.replaceAll('\r\n', '\n').trim())
+      .refine((v) => v.length > 0, 'Write where the money should go.')
+      .refine((v) => v.length <= OTHER_MAX, `Use at most ${OTHER_MAX} characters.`)
+      .refine((v) => !hidden.test(v.replaceAll('\n', '')), HIDDEN),
+  }),
 ]);
 export type PaymentAccount = z.infer<typeof paymentAccount>;
 
-/** Invisible characters could make two different texts look the same. */
 const line = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `Use at most ${max} characters.`)
-    .refine((v) => !/[\p{Cc}\p{Cf}]/u.test(v), 'Remove the hidden characters. Type it by hand.');
+    .refine((v) => !hidden.test(v), HIDDEN);
 
 export const paymentDetails = z.object({
   payee: line(100).refine((v) => v.length > 0, 'Enter the name on the account.'),
