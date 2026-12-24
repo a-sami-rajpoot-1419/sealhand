@@ -1,9 +1,11 @@
 import { LIMITS } from '@sealhand/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ChosenFile } from '@/components/chosen-file';
 import { FileDrop } from '@/components/file-drop';
+import { FileOrText, type Mode } from '@/components/file-or-text';
 import { FormError } from '@/components/form-error';
+import { TextEntry } from '@/components/text-entry';
 import { Working } from '@/components/working';
 import { useAccount } from '@/features/account/account-context';
 import { formatSize } from '@/lib/format';
@@ -16,6 +18,7 @@ import {
 } from './seal-options';
 import { SentPanel } from './sent-panel';
 import { problemWith } from './problem-with';
+import { textProblem } from './text-problem';
 import { useSend } from './use-send';
 
 export function SendPanel() {
@@ -24,6 +27,10 @@ export function SendPanel() {
   const signedIn = status === 'in';
   const limit = LIMITS[signedIn ? 'account' : 'anonymous'].fileBytes;
   const [file, setFile] = useState<File | null>(null);
+  const [mode, setMode] = useState<Mode>('file');
+  const [text, setText] = useState('');
+  const [textError, setTextError] = useState<string | null>(null);
+  const textInput = useRef<HTMLTextAreaElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // Kept here so that cancelling or a failed upload does not lose what was typed.
   const [draft, setDraft] = useState<Draft>(DEFAULTS);
@@ -34,22 +41,28 @@ export function SendPanel() {
     if (!found && files[0]) setFile(files[0]);
   };
 
-  const clear = (): void => {
+  const removeFile = (): void => {
     reset();
     setFile(null);
     setProblem(null);
+  };
+
+  const clear = (): void => {
+    removeFile();
+    setText('');
+    setTextError(null);
     setDraft(DEFAULTS);
   };
 
   if (state.step === 'sent') {
-    return <SentPanel sent={state.sent} again="Send another file" onAgain={clear} />;
+    return <SentPanel sent={state.sent} again="Send something else" onAgain={clear} />;
   }
 
   if (state.step === 'sealing' || state.step === 'uploading') {
     const sealing = state.step === 'sealing';
     return (
       <Working
-        title={sealing ? 'Sealing your file' : 'Uploading the sealed file'}
+        title={sealing ? `Sealing your ${mode}` : `Uploading the sealed ${mode}`}
         detail={
           sealing
             ? 'This happens on your device. Nothing has been sent yet.'
@@ -61,43 +74,77 @@ export function SendPanel() {
     );
   }
 
+  const options = {
+    draft,
+    lifetimes: signedIn ? ACCOUNT_LIFETIMES : ANONYMOUS_LIFETIMES,
+    onChange: (change: Partial<Draft>) => {
+      setDraft((current) => ({ ...current, ...change }));
+    },
+  };
   const message = state.step === 'failed' ? state.message : problem;
   return (
     <div className="space-y-5">
       <FormError message={message} />
-      {file && signedIn && !account && (
+      {(file ?? mode === 'text') && signedIn && !account && (
         <p className="text-sm text-muted-foreground">
-          Your account is locked since the page was reloaded, so this file will be listed without a
-          name or receipts.{' '}
+          Your account is locked since the page was reloaded, so this will be listed without a name
+          or receipts.{' '}
           <Link to="/account" className="text-foreground underline">
             Unlock it first
           </Link>{' '}
           to get both.
         </p>
       )}
-      {file ? (
-        <SealOptions
-          draft={draft}
-          lifetimes={signedIn ? ACCOUNT_LIFETIMES : ANONYMOUS_LIFETIMES}
-          onChange={(change) => {
-            setDraft((current) => ({ ...current, ...change }));
-          }}
-          onSend={(options) => {
-            void send({ file }, options);
-          }}
-        >
-          <ChosenFile file={file} onRemove={clear} />
-        </SealOptions>
-      ) : (
-        <FileDrop
-          title="Choose a file to seal"
-          detail={`Up to ${formatSize(limit)}${signedIn ? '' : ', no account needed'}.`}
-          onFiles={choose}
-        />
-      )}
+      <FileOrText
+        mode={mode}
+        onMode={(next) => {
+          reset();
+          setMode(next);
+          setProblem(null);
+        }}
+        file={
+          file ? (
+            <SealOptions
+              {...options}
+              onSend={(chosen) => {
+                void send({ file }, chosen);
+              }}
+            >
+              <ChosenFile file={file} onRemove={removeFile} />
+            </SealOptions>
+          ) : (
+            <FileDrop
+              title="Choose a file to seal"
+              detail={`Up to ${formatSize(limit)}${signedIn ? '' : ', no account needed'}.`}
+              onFiles={choose}
+            />
+          )
+        }
+        text={
+          <SealOptions
+            {...options}
+            onSend={(chosen) => {
+              const found = textProblem(text);
+              setTextError(found);
+              if (found) textInput.current?.focus();
+              else void send({ text }, chosen);
+            }}
+          >
+            <TextEntry
+              ref={textInput}
+              value={text}
+              error={textError}
+              onValue={(value) => {
+                setText(value);
+                setTextError(null);
+              }}
+            />
+          </SealOptions>
+        }
+      />
       {!signedIn && (
         <p className="text-sm text-muted-foreground">
-          By sending a file you agree to our{' '}
+          By sending something you agree to our{' '}
           <Link to="/legal/terms" className="text-foreground underline underline-offset-4">
             terms
           </Link>{' '}

@@ -7,6 +7,7 @@ import { runCrypto } from '@/lib/crypto-client';
 import { explain } from '@/lib/explain';
 import { abandonUpload, uploadSealed } from '@/lib/transfer';
 import type { SealedShare } from '@/workers/operations';
+import { textAsFile } from './text-problem';
 
 export interface SendOptions {
   password: string | null;
@@ -15,13 +16,13 @@ export interface SendOptions {
 }
 
 /** Payment details are signed, so they need an open account. */
-export type Content = { file: File } | { payment: PaymentDetails };
+export type Content = { file: File } | { text: string } | { payment: PaymentDetails };
 
 export interface SentItem {
   id: string;
   link: string;
   name: string;
-  /** Null for payment details, where it would mean nothing. */
+  /** Null for a text or payment details, where it would mean nothing. */
   size: number | null;
   expiresAt: string;
   digest: Uint8Array;
@@ -37,6 +38,11 @@ export type SendState =
   | { step: 'sealing' | 'uploading'; progress: number }
   | { step: 'sent'; sent: SentItem }
   | { step: 'failed'; message: string };
+
+function nameOf(content: Content): string {
+  if ('file' in content) return content.file.name;
+  return 'text' in content ? 'Text' : `Payment details for ${content.payment.payee}`;
+}
 
 /** A failure the person has to know about, already in plain words. */
 class SendStopped extends Error {
@@ -63,8 +69,8 @@ export function useSend() {
       const { password } = options;
 
       const seal = async (): Promise<SealedShare & { words?: string[] }> => {
-        if ('file' in content) {
-          const { file } = content;
+        if (!('payment' in content)) {
+          const file = 'file' in content ? content.file : textAsFile(content.text);
           const onProgress = (bytes: number): void => {
             setState({ step: 'sealing', progress: file.size ? bytes / file.size : 1 });
           };
@@ -81,8 +87,7 @@ export function useSend() {
         setState({ step: 'sealing', progress: 0 });
         const [flow, sealed] = await Promise.all([import('./send-flow'), seal()]);
         const manageToken = flow.newManageToken();
-        const name =
-          'file' in content ? content.file.name : `Payment details for ${content.payment.payee}`;
+        const name = nameOf(content);
         setState({ step: 'uploading', progress: 0 });
         const request = await flow.shareRequest(sealed, name, manageToken, account, options);
         const create = () => api.createShare(request, signal);

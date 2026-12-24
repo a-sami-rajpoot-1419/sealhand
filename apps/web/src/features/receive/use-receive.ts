@@ -3,9 +3,11 @@ import {
   CryptoError,
   type FileMetadata,
   fromBase64Url,
+  isText,
   openPayment,
   parseSecret,
   PAYMENT_TYPE,
+  readText,
   type SignedPayment,
   signReceipt,
   toBase64Url,
@@ -41,6 +43,7 @@ export type ReceiveState =
   /** The link is used, but this page can still fetch the file for a while. */
   | { step: 'interrupted'; file: OpenedFile; message: string }
   | { step: 'saved'; file: OpenedFile; copy: LockedCopy }
+  | { step: 'text'; file: OpenedFile; text: string; copy: LockedCopy }
   | { step: 'payment'; payment: SignedPayment }
   /** The signature is wrong, so the details must not be used or even shown. */
   | { step: 'forged' };
@@ -83,6 +86,8 @@ export function useReceive(shareId: string, secretText: string) {
   const [secret] = useState(() => readSecret(secretText));
   const [state, setState] = useState<ReceiveState>({ step: secret ? 'checking' : 'incomplete' });
   const [receipt, setReceipt] = useState<ReceiptState>('none');
+  /** Known once the link is opened. Opens this file and nothing else. */
+  const [fileKey, setFileKey] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const opened = useRef<Opened | null>(null);
   const saved = useRef<Blob | null>(null);
@@ -153,6 +158,13 @@ export function useReceive(shareId: string, secretText: string) {
         return;
       }
       saved.current = plain;
+      if (isText(metadata)) {
+        const text = readText(new Uint8Array(await plain.arrayBuffer()));
+        if (text !== null) {
+          setState({ step: 'text', file, text, copy: { body, identity } });
+          return;
+        }
+      }
       saveBlob(plain, file.name);
       setState({ step: 'saved', file, copy: { body, identity } });
     } catch (error) {
@@ -191,6 +203,7 @@ export function useReceive(shareId: string, secretText: string) {
           size: metadata.size,
           digest: fromBase64Url(metadata.digest),
         };
+        setFileKey(identity);
         opened.current = { reply, identity, metadata, file, wantsReceipt: share.receipt };
       } catch (error) {
         if (signal.aborted) return;
@@ -215,5 +228,5 @@ export function useReceive(shareId: string, secretText: string) {
     if (saved.current && opened.current) saveBlob(saved.current, opened.current.file.name);
   }, []);
 
-  return { state, receipt, open, fetchFile, checkAgain, saveAgain };
+  return { state, receipt, fileKey, open, fetchFile, checkAgain, saveAgain };
 }

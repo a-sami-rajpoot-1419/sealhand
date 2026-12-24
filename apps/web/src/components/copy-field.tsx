@@ -1,8 +1,9 @@
 import { Check, Copy } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { COPY_BLOCKED, useCopy } from '@/hooks/use-copy';
 import { cn } from '@/lib/cn';
 
 interface CopyFieldProps {
@@ -14,28 +15,7 @@ interface CopyFieldProps {
 
 export function CopyField({ label, value, short = false }: CopyFieldProps) {
   const id = useId();
-  const [status, setStatus] = useState<'idle' | 'copied' | 'blocked'>('idle');
-
-  useEffect(() => {
-    if (status !== 'copied') return;
-    const timer = setTimeout(() => {
-      setStatus('idle');
-    }, 2500);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [status]);
-
-  const copy = (): void => {
-    navigator.clipboard.writeText(value).then(
-      () => {
-        setStatus('copied');
-      },
-      () => {
-        setStatus('blocked');
-      },
-    );
-  };
+  const { status, copy } = useCopy(value);
 
   return (
     <div>
@@ -61,8 +41,7 @@ export function CopyField({ label, value, short = false }: CopyFieldProps) {
         </Button>
       </div>
       <p role="status" className="mt-1.5 text-sm text-muted-foreground empty:hidden">
-        {status === 'blocked' &&
-          'Your browser blocked copying. Select the text and copy it yourself.'}
+        {status === 'blocked' && COPY_BLOCKED}
       </p>
     </div>
   );

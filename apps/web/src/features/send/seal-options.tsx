@@ -1,8 +1,9 @@
 import { type ReactNode, type SubmitEvent, useId, useRef, useState } from 'react';
-import { TextField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { NewPasswordField } from '@/features/password/new-password-field';
+import { passwordProblem } from '@/features/password/password-rules';
 import type { SendOptions } from './use-send';
 
 const HOUR = 3600;
@@ -16,7 +17,6 @@ export const ACCOUNT_LIFETIMES = [
   { seconds: 24 * HOUR, label: '1 day' },
   { seconds: 7 * 24 * HOUR, label: '7 days' },
 ];
-const MIN_PASSWORD = 8;
 
 export interface Draft {
   once: boolean;
@@ -42,13 +42,14 @@ export function SealOptions({ children, draft, lifetimes, onChange, onSend }: Se
     ? draft.ageSeconds
     : DEFAULTS.ageSeconds;
   const id = useId();
-  const [tooShort, setTooShort] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    if (protect && password.length < MIN_PASSWORD) {
-      setTooShort(true);
+    const weak = protect ? passwordProblem(password, 'link') : null;
+    if (weak) {
+      setProblem(weak);
       passwordInput.current?.focus();
       return;
     }
@@ -99,22 +100,20 @@ export function SealOptions({ children, draft, lifetimes, onChange, onSend }: Se
           checked={protect}
           onChange={(on) => {
             onChange({ protect: on });
-            setTooShort(false);
+            setProblem(null);
           }}
         />
         {protect && (
-          <TextField
+          <NewPasswordField
             ref={passwordInput}
             label="Password"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
+            kind="link"
             value={password}
-            error={tooShort ? `Use at least ${MIN_PASSWORD} characters.` : null}
-            help="Three or four random words work well. We never see it and cannot recover it."
+            error={problem}
+            help="We never see it and cannot recover it. After 20 wrong tries the link ends."
             onValue={(value) => {
               onChange({ password: value });
-              setTooShort(false);
+              setProblem(null);
             }}
           />
         )}
