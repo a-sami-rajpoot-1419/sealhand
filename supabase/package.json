@@ -12,6 +12,8 @@
     "test:db": "vitest run"
   },
   "devDependencies": {
+    "@sealhand/crypto": "workspace:*",
+    "@sealhand/shared": "workspace:*",
     "postgres": "^3.4.0"
   },
   "exports": {

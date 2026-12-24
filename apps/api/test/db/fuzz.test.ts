@@ -42,7 +42,13 @@ const BODIES: [method: string, path: string, body: object][] = [
   [
     'POST',
     '/shares/:id/report',
-    { linkToken: text(32), reason: 'other', details: 'x', contact: 'a@example.com' },
+    {
+      linkToken: text(32),
+      reason: 'other',
+      details: 'x',
+      contact: 'a@example.com',
+      sealedKey: text(2000),
+    },
   ],
   [
     'POST',

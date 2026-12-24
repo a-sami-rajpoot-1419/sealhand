@@ -405,6 +405,12 @@ importers:
 
   supabase:
     devDependencies:
+      '@sealhand/crypto':
+        specifier: workspace:*
+        version: link:../packages/crypto
+      '@sealhand/shared':
+        specifier: workspace:*
+        version: link:../packages/shared
       postgres:
         specifier: ^3.4.0
         version: 3.4.10

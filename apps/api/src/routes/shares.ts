@@ -13,6 +13,8 @@ import {
   receiptClaims,
   reportRequest,
   shareId,
+  type ShareState,
+  type ShareStatusResponse,
   token,
 } from '@sealhand/shared';
 import { Hono } from 'hono';
@@ -44,6 +46,13 @@ interface OpenRow {
   sealed_metadata: Uint8Array;
   size_bytes: string;
   part_count: number;
+}
+
+interface StatusRow {
+  state: ShareState;
+  opens: number;
+  max_opens: number | null;
+  expires_at: Date;
 }
 
 /** The bytes a receipt's signature covers, as `sign` in packages/crypto builds them. */
@@ -160,6 +169,27 @@ export const shares = new Hono<AppEnv>()
     });
   })
 
+  .get('/:id/status', async (c) => {
+    const config = c.get('config');
+    const id = parse(shareId, c.req.param('id'));
+    const [sender, manage] = await Promise.all([
+      senderHash(c.req.raw, config.HASH_KEY),
+      hashToken(bearer(c.req.header('authorization'), token)),
+    ]);
+    const { sql } = services(config);
+    await limit(sql, sender, 'share.status');
+    const [row] = await call(
+      () => sql<StatusRow[]>`select * from api.share_status(${id}, ${manage})`,
+    );
+    if (!row) throw new AppError('not_found');
+    return c.json<ShareStatusResponse>({
+      state: row.state,
+      opens: row.opens,
+      maxOpens: row.max_opens,
+      expiresAt: row.expires_at.toISOString(),
+    });
+  })
+
   .post('/:id/open', async (c) => {
     const config = c.get('config');
     const id = parse(shareId, c.req.param('id'));
@@ -236,7 +266,10 @@ export const shares = new Hono<AppEnv>()
   .post('/:id/report', async (c) => {
     const config = c.get('config');
     const id = parse(shareId, c.req.param('id'));
-    const { linkToken, reason, details, contact } = await readJson(c.req.raw, reportRequest);
+    const { linkToken, reason, details, contact, sealedKey } = await readJson(
+      c.req.raw,
+      reportRequest,
+    );
     const [reporter, link] = await Promise.all([
       senderHash(c.req.raw, config.HASH_KEY),
       linkToken === undefined ? null : hashToken(linkToken),
@@ -247,9 +280,10 @@ export const shares = new Hono<AppEnv>()
     await limit(sql, reporter, 'share.report');
     await call(
       () => sql`select api.report_share(${id}, ${link}, ${session}, ${reporter}, ${reason},
-        ${details ?? null}, ${contact ?? null})`,
+        ${details ?? null}, ${contact ?? null},
+        ${sealedKey === undefined ? null : decode(sealedKey)})`,
     );
-    log('warn', 'abuse_reported', { reason });
+    log('warn', 'abuse_reported', { reason, withKey: sealedKey !== undefined });
     return c.body(null, 204);
   })
 

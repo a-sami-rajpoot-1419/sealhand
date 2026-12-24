@@ -88,6 +88,7 @@ export const RATE_LIMITS = {
   'auth.recover': { max: 10, windowSeconds: 900 },
   'share.create': { max: 20, windowSeconds: 3600 },
   'share.peek': { max: 120, windowSeconds: 600 },
+  'share.status': { max: 300, windowSeconds: 600 },
   'inbox.find': { max: 120, windowSeconds: 600 },
   'log.read': { max: 120, windowSeconds: 600 },
   'share.open': { max: 30, windowSeconds: 600 },

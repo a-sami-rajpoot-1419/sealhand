@@ -1,6 +1,12 @@
 import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { errorBody, LIMITS, openShareResponse, peekShareResponse } from '@sealhand/shared';
+import {
+  errorBody,
+  LIMITS,
+  openShareResponse,
+  peekShareResponse,
+  shareStatusResponse,
+} from '@sealhand/shared';
 import { base16, base64urlnopad } from '@scure/base';
 import postgres from 'postgres';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -155,6 +161,18 @@ describe('sending and opening', () => {
     expect(Number(locked.headers.get('retry-after'))).toBeGreaterThan(0);
   });
 
+  it('tells the sender what became of the link, and nobody else', async () => {
+    const { link, manageToken } = await sendFile(10, { maxOpens: 1 });
+    const status = (token: string) => call('GET', `/shares/${link.shareId}/status`, { token });
+    const now = async () => shareStatusResponse.parse(await (await status(manageToken)).json());
+    expect(await now()).toMatchObject({ state: 'ready', opens: 0, maxOpens: 1 });
+    await openIt(link);
+    expect(await now()).toMatchObject({ state: 'consumed', opens: 1 });
+    expect((await status(toBase64Url(randomBytes(32)))).status).toBe(404);
+    expect((await status(link.tokens.linkToken)).status).toBe(404);
+    expect((await call('GET', `/shares/${link.shareId}/status`)).status).toBe(401);
+  });
+
   it('answers the same for a missing link and a wrong link token', async () => {
     const { link } = await sendFile(10);
     const linkToken = toBase64Url(randomBytes(32));
@@ -307,9 +325,20 @@ describe('reports', () => {
     expect((await call('POST', path, { json: { reason: 'malware' } })).status).toBe(401);
     const guess = { ...good, linkToken: toBase64Url(randomBytes(32)) };
     expect((await call('POST', path, { json: guess })).status).toBe(404);
-    for (const bad of [{ reason: 'boring' }, { details: 'x'.repeat(2001) }, { contact: 'me' }]) {
+    for (const bad of [
+      { reason: 'boring' },
+      { details: 'x'.repeat(2001) },
+      { contact: 'me' },
+      { sealedKey: '#' },
+    ]) {
       expect((await call('POST', path, { json: { ...good, ...bad } })).status).toBe(400);
     }
+    const sealedKey = toBase64Url(randomBytes(2000));
+    expect((await call('POST', path, { json: { ...good, sealedKey } })).status).toBe(204);
+    const kept = await admin()`
+      select encode(sealed_key, 'hex') as key from app.abuse_reports
+      where share_id = ${link.shareId} and sealed_key is not null`;
+    expect(kept).toHaveLength(1);
     const statuses: number[] = [];
     for (let i = 0; i < 11; i++) {
       statuses.push((await call('POST', path, { json: good, ip: '192.0.2.9' })).status);
