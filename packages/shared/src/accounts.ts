@@ -27,6 +27,24 @@ export const newPassword = z.strictObject({
 
 export type NewPassword = z.infer<typeof newPassword>;
 
+/**
+ * A code from an authenticator app, or a backup code. Spaces, hyphens and capitals do not matter, and
+ * letters that look like digits are read as those digits.
+ */
+export const secondFactor = z
+  .string()
+  .max(40)
+  .transform((text) =>
+    text.toLowerCase().replaceAll(/[\s-]/g, '').replaceAll('o', '0').replaceAll(/[il]/g, '1'),
+  )
+  .pipe(z.string().regex(/^(\d{6}|[0-9a-hjkmnp-tv-z]{10})$/));
+
+/** Sensitive changes ask for the password again, and for a code when the account uses one. */
+const confirmed = { currentAuthSecret: token, secondFactor: secondFactor.optional() };
+
+/** Name and country, sealed by the browser. */
+const sealedProfile = sealed(29, 2048);
+
 export const createAccountRequest = z.strictObject({
   email,
   accountRef: shareId,
@@ -41,13 +59,18 @@ export const createAccountRequest = z.strictObject({
     .regex(/^age1pq1[a-z0-9]+$/),
   signingPublicKey: sealed(32),
   accepted: acceptedLegal,
+  sealedProfile: sealedProfile.optional(),
 });
 export type CreateAccountRequest = z.infer<typeof createAccountRequest>;
 
 export const signInSettingsRequest = z.strictObject({ email });
 export const signInSettingsResponse = passwordSettings;
 
-export const signInRequest = z.strictObject({ email, authSecret: token });
+export const signInRequest = z.strictObject({
+  email,
+  authSecret: token,
+  secondFactor: secondFactor.optional(),
+});
 export const vaultResponse = z.object({
   accountRef: z.string(),
   /** Sealed by the password or by the recovery key, whichever was used. */
@@ -61,20 +84,54 @@ export const vaultResponse = z.object({
 export type VaultResponse = z.infer<typeof vaultResponse>;
 
 export const recoverRequest = z.strictObject({ recoveryToken: token });
-export const resetPasswordRequest = z.strictObject({ recoveryToken: token, password: newPassword });
+export const resetPasswordRequest = z.strictObject({
+  recoveryToken: token,
+  password: newPassword,
+  secondFactor: secondFactor.optional(),
+});
 
 export const changePasswordRequest = z.strictObject({
-  currentAuthSecret: token,
+  ...confirmed,
   password: newPassword,
 });
 export const changeRecoveryKeyRequest = z.strictObject({
-  currentAuthSecret: token,
+  ...confirmed,
   sealedByRecovery: sealed(61),
   recoveryToken: token,
 });
-export const deleteAccountRequest = z.strictObject({ currentAuthSecret: token });
+export const deleteAccountRequest = z.strictObject(confirmed);
+/** The code proves that the new address is theirs. */
+export const changeEmailRequest = z.strictObject({ ...confirmed, email, code });
 
-export const accountResponse = z.object({ email: z.string() });
+/** Used for setting up, turning off and replacing the backup codes. */
+export const authenticatorRequest = z.strictObject(confirmed);
+export const authenticatorSetup = z.object({ secret: z.string(), uri: z.string() });
+export type AuthenticatorSetup = z.infer<typeof authenticatorSetup>;
+export const confirmAuthenticatorRequest = z.strictObject({
+  currentAuthSecret: token,
+  code: z.string().regex(/^\d{6}$/),
+});
+/** Shown once. We keep only keyed hashes. */
+export const backupCodesResponse = z.object({ codes: z.array(z.string()) });
+
+export const accountResponse = z.object({
+  email: z.string(),
+  sealedProfile: z.string().nullable(),
+  authenticator: z.boolean(),
+  backupCodesLeft: z.number(),
+});
+export type AccountResponse = z.infer<typeof accountResponse>;
+export const saveProfileRequest = z.strictObject({ sealedProfile });
+
+export const overviewResponse = z.object({
+  activeLinks: z.number(),
+  openedThisWeek: z.number(),
+  inboxWaiting: z.number(),
+  usedBytes: z.number(),
+  maxBytes: z.number(),
+  hasInbox: z.boolean(),
+});
+export type OverviewResponse = z.infer<typeof overviewResponse>;
 
 export const listSharesResponse = z.object({
   shares: z.array(

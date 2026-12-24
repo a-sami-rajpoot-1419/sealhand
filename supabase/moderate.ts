@@ -2,6 +2,7 @@
  * Handles abuse reports. Run by an operator with database access: there is no admin page or admin
  * API, so there is none to attack.
  */
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { open as openFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -9,9 +10,12 @@ import { join } from 'node:path';
 import type { FileMetadata } from '@sealhand/crypto';
 import postgres from 'postgres';
 
+const SITE = 'https://sealhand.abdulsamibinanwar.workers.dev';
+
 const HELP = `Usage: pnpm moderate <command>
 
   reports            Open reports, oldest first
+  link <file>        Make a link that opens the review page for one file, once
   open <file>        Decrypt a file whose key the reporter shared, to check it
   takedown <file>    Stop a file and close its reports. Blocks nobody
   block <file>       Block the sender of a file you opened and took down
@@ -182,7 +186,12 @@ async function blocks(sql: postgres.Sql): Promise<string> {
     .join('\n');
 }
 
-async function run(sql: postgres.Sql, command: string, argument?: string): Promise<string> {
+async function run(
+  sql: postgres.Sql,
+  local: boolean,
+  command: string,
+  argument?: string,
+): Promise<string> {
   switch (command) {
     case 'reports':
       return reports(sql);
@@ -190,6 +199,14 @@ async function run(sql: postgres.Sql, command: string, argument?: string): Promi
       const id = fileId(argument);
       await sql`select app.take_down(${id})`;
       return `Stopped ${id}. Nobody is blocked. The stored copy goes within 15 minutes, or once you have opened it if a key was shared.`;
+    }
+    case 'link': {
+      const id = fileId(argument);
+      const token = randomBytes(32).toString('base64url');
+      const hash = createHash('sha256').update(token).digest();
+      await sql`select * from api.add_review_link(${id}, ${hash})`;
+      const site = process.env.APP_ORIGIN ?? (local ? 'http://localhost:5173' : SITE);
+      return `${site}/review#${token}\nIt works once. Whoever opens it first can decide about this file.`;
     }
     case 'open':
       return review(sql, fileId(argument));
@@ -229,7 +246,7 @@ if (!command || command === 'help') {
   try {
     // The administrator can do anything, so step down to the role that only reaches our tables.
     await sql`set role sealhand_definer`;
-    process.stdout.write(`${await run(sql, command, argument)}\n`);
+    process.stdout.write(`${await run(sql, local, command, argument)}\n`);
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;

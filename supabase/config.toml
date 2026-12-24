@@ -55,6 +55,10 @@ otp_length = 8
 otp_expiry = 900
 max_frequency = "1s"
 
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [auth.rate_limit]
 email_sent = 1000
 token_verifications = 1000

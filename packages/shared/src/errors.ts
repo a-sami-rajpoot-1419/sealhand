@@ -9,6 +9,14 @@ export const ERRORS = {
   unauthenticated: { status: 401, message: 'Please sign in to continue.' },
   invalid_credentials: { status: 401, message: 'That email or password is not right.' },
   invalid_code: { status: 401, message: 'That code is wrong or has expired.' },
+  second_factor_needed: {
+    status: 401,
+    message: 'Enter the code from your authenticator app, or one of your backup codes.',
+  },
+  invalid_second_factor: {
+    status: 401,
+    message: 'That code is wrong or was already used. Wait for the next one, then try again.',
+  },
   wrong_recovery_key: { status: 401, message: 'That recovery key does not match this account.' },
   wrong_password: { status: 401, message: 'That password is not right.' },
   forbidden: { status: 403, message: 'You do not have access to that.' },
@@ -19,6 +27,7 @@ export const ERRORS = {
   },
   not_found: { status: 404, message: 'We could not find that. It may have expired.' },
   conflict: { status: 409, message: 'That changed while you were working. Please try again.' },
+  address_in_use: { status: 409, message: 'That address already has an account.' },
   gone: { status: 410, message: 'This link has ended: it expired, was used up or was stopped.' },
   too_large: { status: 413, message: 'That file is larger than the limit.' },
   locked: { status: 423, message: 'Too many wrong passwords. This link is locked for now.' },
