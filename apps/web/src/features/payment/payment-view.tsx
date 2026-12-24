@@ -4,6 +4,7 @@ import { ConfirmationWords } from '@/components/confirmation-words';
 import { CopyField } from '@/components/copy-field';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
+import { TextView } from '@/components/text-view';
 import { Button } from '@/components/ui/button';
 import { useAccount } from '@/features/account/account-context';
 import { UnlockForm } from '@/features/account/unlock-form';
@@ -230,10 +231,10 @@ function Details({ payment, note, problem }: DetailsProps) {
   const { payee, account, amount, reference } = payment.details;
   const { title } = KINDS[account.kind];
   const lines = [
-    { label: 'Name on the account', value: payee },
+    { label: 'Name on the account', value: payee, long: false },
     ...accountLines(account),
-    ...(amount ? [{ label: 'Amount', value: amount }] : []),
-    ...(reference ? [{ label: 'Reference', value: reference }] : []),
+    ...(amount ? [{ label: 'Amount', value: amount, long: false }] : []),
+    ...(reference ? [{ label: 'Reference', value: reference, long: false }] : []),
   ];
   return (
     <div className="space-y-5">
@@ -245,9 +246,21 @@ function Details({ payment, note, problem }: DetailsProps) {
         </p>
       </div>
       <FormError message={problem} />
-      {lines.map(({ label, value }) => (
-        <CopyField key={label} label={label} value={value} short />
-      ))}
+      {account.kind === 'other' && (
+        <p className="border-l-4 border-highlight pl-4">
+          They described this in their own words, so we could not check it for typos.
+        </p>
+      )}
+      {lines.map(({ label, value, long }) =>
+        long ? (
+          <div key={label}>
+            <h3 className="mb-2 text-sm font-medium">{label}</h3>
+            <TextView text={value} />
+          </div>
+        ) : (
+          <CopyField key={label} label={label} value={value} short />
+        ),
+      )}
       <p className="text-sm text-muted-foreground">
         Copy these before you close the page, because the link may work only once. We cannot tell
         who owns the account, so check the name your bank shows.

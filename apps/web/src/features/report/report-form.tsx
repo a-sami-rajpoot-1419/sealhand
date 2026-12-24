@@ -6,14 +6,16 @@ import {
   type ReportRequest,
   shareId,
 } from '@sealhand/shared';
-import { type SubmitEvent, useId, useRef, useState } from 'react';
+import { type SubmitEvent, useId, useState } from 'react';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
-import { TextField } from '@/components/text-field';
+import { TextArea } from '@/components/text-area';
+import { RequiredMark, TextField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import { allFine, useField } from '@/hooks/use-field';
 import { useTask } from '@/hooks/use-task';
 import { api } from '@/lib/api';
+import { cleanEmail, emailProblem } from '@/lib/checks';
 import { runCrypto } from '@/lib/crypto-client';
 
 const REASONS: Record<ReportReason, string> = {
@@ -51,16 +53,17 @@ interface ReportFormProps {
 
 export function ReportForm({ target }: ReportFormProps) {
   const id = useId();
-  const [link, setLink] = useState('');
+  const link = useField((text) =>
+    readLink(text) ? null : 'Paste the whole link, including the part after #.',
+  );
+  const contact = useField((text) => (text.trim() ? emailProblem(text) : null), {
+    required: false,
+  });
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
-  const [contact, setContact] = useState('');
-  const [problem, setProblem] = useState<'link' | 'reason' | null>(null);
   const [shareKey, setShareKey] = useState(false);
   const [sent, setSent] = useState(false);
   const { busy, error, run } = useTask();
-  const linkInput = useRef<HTMLInputElement>(null);
-  const firstReason = useRef<HTMLInputElement>(null);
 
   if (sent) {
     return (
@@ -77,22 +80,14 @@ export function ReportForm({ target }: ReportFormProps) {
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    const file = target ?? readLink(link);
-    if (!file) {
-      setProblem('link');
-      linkInput.current?.focus();
-      return;
-    }
-    if (!reason) {
-      setProblem('reason');
-      firstReason.current?.focus();
-      return;
-    }
+    if (!allFine(...(target ? [contact] : [link, contact]))) return;
+    const file = target ?? readLink(link.read());
+    if (!file || !reason) return;
     void run(async () => {
       const report: ReportRequest = {
         reason,
         ...(details.trim() && { details }),
-        ...(contact.trim() && { contact }),
+        ...(contact.value.trim() && { contact: cleanEmail(contact.value) }),
       };
       if (file.secret !== null) {
         const keys = await runCrypto('linkKeys', { secret: parseSecret(file.secret) });
@@ -112,62 +107,45 @@ export function ReportForm({ target }: ReportFormProps) {
       <FormError message={error} />
       {!target && (
         <TextField
-          ref={linkInput}
+          {...link.props}
           label="Link to the file"
+          placeholder="https://…/s/…#…"
           autoComplete="off"
           spellCheck={false}
-          value={link}
-          error={problem === 'link' ? 'Paste the whole link, including the part after #.' : null}
           help="The part after # stays in your browser. We only learn which file you mean."
-          onValue={(value) => {
-            setLink(value);
-            setProblem(null);
-          }}
         />
       )}
-      <fieldset aria-describedby={problem === 'reason' ? `${id}-reason` : undefined}>
-        <legend className="text-sm font-medium">What is wrong with it?</legend>
+      <fieldset>
+        <legend className="text-sm font-medium">
+          What is wrong with it?
+          <RequiredMark />
+        </legend>
         <div className="mt-2">
-          {(Object.keys(REASONS) as ReportReason[]).map((value, index) => (
+          {(Object.keys(REASONS) as ReportReason[]).map((value) => (
             <label key={value} className="flex min-h-11 items-center gap-3">
               <input
-                ref={index === 0 ? firstReason : undefined}
                 type="radio"
                 name={`${id}-reason`}
                 className="size-4 shrink-0 accent-primary"
                 checked={reason === value}
                 onChange={() => {
                   setReason(value);
-                  setProblem(null);
                 }}
               />
               {REASONS[value]}
             </label>
           ))}
         </div>
-        {problem === 'reason' && (
-          <p id={`${id}-reason`} className="mt-1.5 text-sm text-destructive">
-            Choose what is wrong with it.
-          </p>
-        )}
       </fieldset>
-      <div>
-        <Label htmlFor={`${id}-details`}>What should we know? (optional)</Label>
-        <textarea
-          id={`${id}-details`}
-          aria-describedby={`${id}-details-note`}
-          rows={4}
-          maxLength={REPORT_LIMITS.details}
-          value={details}
-          className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-base"
-          onChange={(event) => {
-            setDetails(event.target.value);
-          }}
-        />
-        <p id={`${id}-details-note`} className="mt-1.5 text-sm text-muted-foreground">
-          We can read this form. Do not paste passwords or keys here.
-        </p>
-      </div>
+      <TextArea
+        label="What should we know? (optional)"
+        placeholder="It pretends to be a bill from my bank."
+        help="We can read this form. Do not paste passwords or keys here."
+        rows={4}
+        maxLength={REPORT_LIMITS.details}
+        value={details}
+        onValue={setDetails}
+      />
       {target && target.fileKey !== null && (
         <div className="flex items-start gap-3">
           <input
@@ -199,15 +177,19 @@ export function ReportForm({ target }: ReportFormProps) {
         </p>
       )}
       <TextField
+        {...contact.props}
         label="Your email (optional)"
+        placeholder="you@example.com"
         type="email"
         autoComplete="email"
         maxLength={REPORT_LIMITS.contact}
-        value={contact}
         help="Only if we may write back to you. We delete reports after 180 days."
-        onValue={setContact}
       />
-      <Button type="submit" disabled={busy}>
+      <Button
+        type="submit"
+        busy={busy}
+        disabled={!reason || !contact.ready || !(target ?? link.ready)}
+      >
         {busy ? 'Sending' : 'Send report'}
       </Button>
     </form>

@@ -6,6 +6,7 @@ import { FormError } from '@/components/form-error';
 import { PasswordField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { allFine, useField } from '@/hooks/use-field';
 import { Working } from '@/components/working';
 import { NewPasswordField } from '@/features/password/new-password-field';
 import { passwordProblem } from '@/features/password/password-rules';
@@ -71,10 +72,11 @@ type LocalState =
 function LocalForm({ mode }: { mode: Mode }) {
   const text = TEXT[mode];
   const [file, setFile] = useState<File | null>(null);
-  const [password, setPassword] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const password = useField((value) => {
+    if (mode === 'lock') return passwordProblem(value, 'link');
+    return value ? null : 'Enter the password.';
+  });
   const [state, setState] = useState<LocalState>({ step: 'choosing', error: null });
-  const input = useRef<HTMLInputElement>(null);
   const running = useRef<AbortController | null>(null);
 
   useEffect(() => () => running.current?.abort(), []);
@@ -93,7 +95,7 @@ function LocalForm({ mode }: { mode: Mode }) {
       const port = download?.port ?? null;
       const result = await runCrypto(
         mode,
-        { file: chosen, password, port },
+        { file: chosen, password: password.read(), port },
         {
           signal,
           transfer: port ? [port] : [],
@@ -116,32 +118,14 @@ function LocalForm({ mode }: { mode: Mode }) {
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    if (!file) return;
-    const found =
-      mode === 'lock' ? passwordProblem(password, 'link') : password ? null : 'Enter the password.';
-    if (found) {
-      setProblem(found);
-      input.current?.focus();
-      return;
-    }
+    if (!file || !allFine(password)) return;
     void start(file);
   };
 
   const clear = (): void => {
     setFile(null);
-    setPassword('');
+    password.set('');
     setState({ step: 'choosing', error: null });
-  };
-
-  const field = {
-    ref: input,
-    label: 'Password',
-    value: password,
-    error: problem,
-    onValue: (value: string) => {
-      setPassword(value);
-      setProblem(null);
-    },
   };
 
   if (state.step === 'working') {
@@ -175,14 +159,20 @@ function LocalForm({ mode }: { mode: Mode }) {
           <ChosenFile file={file} onRemove={clear} />
           {mode === 'lock' ? (
             <NewPasswordField
-              {...field}
+              {...password.props}
+              label="Password"
               kind="link"
               help="It cannot be recovered if you lose it."
             />
           ) : (
-            <PasswordField {...field} autoComplete="off" />
+            <PasswordField
+              {...password.props}
+              label="Password"
+              placeholder="The one it was locked with"
+              autoComplete="off"
+            />
           )}
-          <Button type="submit" size="lg" className="w-full">
+          <Button type="submit" size="lg" className="w-full" disabled={!password.ready}>
             {text.button}
           </Button>
         </>

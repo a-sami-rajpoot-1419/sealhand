@@ -1,11 +1,13 @@
 import type { PeekShareResponse } from '@sealhand/shared';
-import { type ReactNode, type SubmitEvent, useRef, useState } from 'react';
+import type { ReactNode, SubmitEvent } from 'react';
 import { Link } from 'react-router';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
 import { Seal } from '@/components/seal';
 import { PasswordField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
+import { allFine, useField } from '@/hooks/use-field';
+import { needed } from '@/lib/checks';
 import { formatDeadline, formatSize } from '@/lib/format';
 import { waitText } from '@/lib/explain';
 import { KeepLocked } from '@/components/keep-locked';
@@ -244,20 +246,14 @@ interface ReadyProps {
 }
 
 function Ready({ share, busy, error, onOpen }: ReadyProps) {
-  const [password, setPassword] = useState('');
-  const [missing, setMissing] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const password = useField(needed('Enter the password the sender gave you.'));
   const needsPassword = share.passwordSalt !== null;
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
     if (busy) return;
-    if (needsPassword && !password) {
-      setMissing(true);
-      input.current?.focus();
-      return;
-    }
-    onOpen(needsPassword ? password : null);
+    if (needsPassword && !allFine(password)) return;
+    onOpen(needsPassword ? password.read() : null);
   };
 
   return (
@@ -284,18 +280,19 @@ function Ready({ share, busy, error, onOpen }: ReadyProps) {
       />
       {needsPassword && (
         <PasswordField
-          ref={input}
+          {...password.props}
           label="Password from the sender"
+          placeholder="The one they told you"
           autoComplete="off"
-          value={password}
-          error={missing ? 'Enter the password the sender gave you.' : null}
-          onValue={(value) => {
-            setPassword(value);
-            setMissing(false);
-          }}
         />
       )}
-      <Button type="submit" size="lg" className="w-full" aria-disabled={busy}>
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        busy={busy}
+        disabled={needsPassword && !password.ready}
+      >
         {busy ? 'Opening' : 'Open it'}
       </Button>
       <p className="text-sm text-muted-foreground">
