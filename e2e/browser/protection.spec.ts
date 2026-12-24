@@ -1,6 +1,15 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { accountTab, chooseFile, expect, sendFile, signUp, test, textFile } from './fixtures.ts';
+import {
+  accountTab,
+  chooseFile,
+  expect,
+  sendFile,
+  signUp,
+  test,
+  testWithRoutes,
+  textFile,
+} from './fixtures.ts';
 
 test('every page comes with the strict headers', async ({ request }) => {
   for (const path of [
@@ -168,21 +177,27 @@ test('the key of a reported file is shared only when the reporter says so', asyn
   expect(JSON.stringify(bodies)).not.toMatch(/AGE-SECRET-KEY/i);
 });
 
-test('a server that never answers is asked again', async ({ page, other, browserName }) => {
-  test.skip(browserName !== 'chromium', 'waits half a minute, and the code is the same everywhere');
-  test.slow();
-  const link = await sendFile(page, textFile('patient.txt', 'x'));
-  let asked = 0;
-  await other.route('**/peek', async (route) => {
-    // The first request is left hanging for ever.
-    if (++asked > 1) await route.continue();
-  });
-  await other.goto(link);
-  await expect(other.getByRole('button', { name: 'Open it' })).toBeVisible({
-    timeout: 45_000,
-  });
-  expect(asked).toBe(2);
-});
+testWithRoutes(
+  'a server that never answers is asked again',
+  async ({ page, other, browserName }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'waits half a minute, and the code is the same everywhere',
+    );
+    test.slow();
+    const link = await sendFile(page, textFile('patient.txt', 'x'));
+    let asked = 0;
+    await other.route('**/peek', async (route) => {
+      // The first request is left hanging for ever.
+      if (++asked > 1) await route.continue();
+    });
+    await other.goto(link);
+    await expect(other.getByRole('button', { name: 'Open it' })).toBeVisible({
+      timeout: 45_000,
+    });
+    expect(asked).toBe(2);
+  },
+);
 
 test('a file gets through a slow connection', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium can slow the network down');

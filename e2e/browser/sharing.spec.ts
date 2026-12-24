@@ -1,4 +1,13 @@
-import { chooseFile, contentOf, expect, nameOf, sendFile, test, textFile } from './fixtures.ts';
+import {
+  chooseFile,
+  contentOf,
+  expect,
+  nameOf,
+  sendFile,
+  test,
+  testWithRoutes,
+  textFile,
+} from './fixtures.ts';
 
 const OPEN = { name: 'Open it' };
 
@@ -38,7 +47,7 @@ test('a file with a password reaches the other person once', async ({ page, othe
   await expect(other.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
 });
 
-test('a dropped connection does not lose the file', async ({ page, other }) => {
+testWithRoutes('a dropped connection does not lose the file', async ({ page, other }) => {
   const link = await sendFile(page, textFile('photo.txt', 'pixels'));
   await other.goto(link);
   await expect(other.getByRole('button', OPEN)).toBeVisible();
@@ -66,7 +75,7 @@ test('a stopped link and an incomplete link say so', async ({ page, other }) => 
   await expect(other.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
 });
 
-test('checking a link offline does not use it up', async ({ page, other }) => {
+testWithRoutes('checking a link offline does not use it up', async ({ page, other }) => {
   const link = await sendFile(page, textFile('note.txt', 'hello'));
   await other.route('**/peek', (route) => route.abort());
   await other.goto(link);
@@ -78,19 +87,22 @@ test('checking a link offline does not use it up', async ({ page, other }) => {
   await expect(other.getByRole('button', OPEN)).toBeVisible();
 });
 
-test('sending while offline is explained, and works after reconnecting', async ({ page }) => {
-  await page.goto('/');
-  await chooseFile(page, textFile('note.txt', 'hello'));
-  await page.context().setOffline(true);
-  const seal = page.getByRole('button', { name: 'Seal and get link' });
-  await seal.click();
-  await expect(page.getByRole('alert')).toContainText('You are offline');
-  await page.context().setOffline(false);
-  await seal.click();
-  await expect(page.getByRole('heading', { name: 'Sealed and ready' })).toBeVisible();
-});
+testWithRoutes(
+  'sending while offline is explained, and works after reconnecting',
+  async ({ page }) => {
+    await page.goto('/');
+    await chooseFile(page, textFile('note.txt', 'hello'));
+    await page.context().setOffline(true);
+    const seal = page.getByRole('button', { name: 'Seal and get link' });
+    await seal.click();
+    await expect(page.getByRole('alert')).toContainText('You are offline');
+    await page.context().setOffline(false);
+    await seal.click();
+    await expect(page.getByRole('heading', { name: 'Sealed and ready' })).toBeVisible();
+  },
+);
 
-test('full storage is explained and nothing typed is lost', async ({ page }) => {
+testWithRoutes('full storage is explained and nothing typed is lost', async ({ page }) => {
   await page.route('**/api/shares', (route) =>
     route.fulfill({
       status: 503,
@@ -171,24 +183,27 @@ test('a shown text is copied with one button', async ({ page, other, browserName
   expect(await other.evaluate(() => navigator.clipboard.readText())).toBe('line one\nline two');
 });
 
-test('a link that opens more than once keeps its timer until it ends', async ({ page, other }) => {
-  await page.goto('/');
-  await chooseFile(page, textFile('note.txt', 'hello'));
-  await page.getByLabel('Open once').click();
-  await page.getByRole('button', { name: 'Seal and get link' }).click();
-  await other.goto(await page.getByLabel('Send this link').inputValue());
-  await other.getByRole('button', OPEN).click();
-  await expect(page.locator('dl').getByText('Opened once')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Stop this link' })).toBeVisible();
-  await page.route('**/status', async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as object;
-    return route.fulfill({ json: { ...body, state: 'guessed' } });
-  });
-  const ended = page.getByRole('heading', { name: 'Ended after 20 wrong passwords' });
-  await expect(ended).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Stop this link' })).toHaveCount(0);
-});
+testWithRoutes(
+  'a link that opens more than once keeps its timer until it ends',
+  async ({ page, other }) => {
+    await page.goto('/');
+    await chooseFile(page, textFile('note.txt', 'hello'));
+    await page.getByLabel('Open once').click();
+    await page.getByRole('button', { name: 'Seal and get link' }).click();
+    await other.goto(await page.getByLabel('Send this link').inputValue());
+    await other.getByRole('button', OPEN).click();
+    await expect(page.locator('dl').getByText('Opened once')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop this link' })).toBeVisible();
+    await page.route('**/status', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as object;
+      return route.fulfill({ json: { ...body, state: 'guessed' } });
+    });
+    const ended = page.getByRole('heading', { name: 'Ended after 20 wrong passwords' });
+    await expect(ended).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop this link' })).toHaveCount(0);
+  },
+);
 
 test('a new password is hidden, checked while typing, and can be suggested', async ({ page }) => {
   await page.goto('/');

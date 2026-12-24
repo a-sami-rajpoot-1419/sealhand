@@ -12,6 +12,7 @@ import {
   signUp,
   takeRecoveryKey,
   test,
+  testWithRoutes,
   textFile,
   unlock,
 } from './fixtures.ts';
@@ -48,7 +49,7 @@ test('sent files are listed, stay private and can be stopped', async ({ page, ot
   await expect(other.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
 });
 
-test('a lost answer while signing up does not lose the account', async ({ page }) => {
+testWithRoutes('a lost answer while signing up does not lose the account', async ({ page }) => {
   const email = newEmail();
   await page.goto('/sign-up');
   await confirmEmail(page, email);

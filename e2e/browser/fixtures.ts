@@ -32,14 +32,24 @@ export const test = base.extend<Fixtures>({
     },
     { auto: true },
   ],
-  other: async ({ browser, problems, contextOptions }, use) => {
-    const context = await browser.newContext({ ...contextOptions, extraHTTPHeaders: newVisitor() });
+  other: async ({ browser, problems, contextOptions, serviceWorkers }, use) => {
+    const context = await browser.newContext({
+      ...contextOptions,
+      serviceWorkers,
+      extraHTTPHeaders: newVisitor(),
+    });
     const page = await context.newPage();
     await watch(page, problems);
     await use(page);
     await context.close();
   },
 });
+
+/**
+ * For tests that change or block an answer on its way. In WebKit, requests of a page with a service
+ * worker go around Playwright's `route`, so these run without one, like a private window in Firefox.
+ */
+export const testWithRoutes = test.extend({ serviceWorkers: 'block' });
 
 async function watch(page: Page, problems: string[]): Promise<void> {
   // A blocked attempt to use eval appears nowhere else.
@@ -53,7 +63,9 @@ async function watch(page: Page, problems: string[]): Promise<void> {
   page.on('console', (message) => {
     // Browsers log every refused request themselves. Those are part of what is being tested.
     // Firefox also reports a download that we ended on purpose because the file was damaged.
-    const expected = /Failed to load resource|status of|download-worker\.js/;
+    // WebKit reports a request that ended because the person went to another page.
+    const expected =
+      /Failed to load resource|status of|download-worker\.js|account\/active due to access control/;
     if (message.type() === 'error' && !expected.test(message.text())) problems.push(message.text());
   });
 }

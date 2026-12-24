@@ -23,6 +23,7 @@ import {
   nameOf,
   signUp,
   test,
+  testWithRoutes,
   textFile,
 } from './fixtures.ts';
 
@@ -207,15 +208,18 @@ test('a text sent to an inbox is shown to its owner', async ({ page, other }) =>
   await expect(other.getByText('They have opened it')).toBeVisible();
 });
 
-test('a swapped inbox key is noticed before anything is sent', async ({ page, other }) => {
-  await signUp(page);
-  const link = await makeInbox(page);
-  const { recipient } = await generateKeyPair();
-  await other.route('**/api/inboxes/*', (route) => route.fulfill({ json: { recipient } }));
-  await other.goto(link);
-  await expect(other.getByRole('heading', { name: 'Do not send anything here' })).toBeVisible();
-  await expect(other.locator('input[type=file]')).toHaveCount(0);
-});
+testWithRoutes(
+  'a swapped inbox key is noticed before anything is sent',
+  async ({ page, other }) => {
+    await signUp(page);
+    const link = await makeInbox(page);
+    const { recipient } = await generateKeyPair();
+    await other.route('**/api/inboxes/*', (route) => route.fulfill({ json: { recipient } }));
+    await other.goto(link);
+    await expect(other.getByRole('heading', { name: 'Do not send anything here' })).toBeVisible();
+    await expect(other.locator('input[type=file]')).toHaveCount(0);
+  },
+);
 
 test('a receipt reaches the sender, and a changed copy is caught', async ({ page, other }) => {
   test.slow();
@@ -251,30 +255,33 @@ test('a receipt reaches the sender, and a changed copy is caught', async ({ page
   await expect(other.getByRole('heading', { name: 'This is not a receipt file' })).toBeVisible();
 });
 
-test('the public log can be recomputed, and a rewritten one is caught', async ({ page, other }) => {
-  test.slow();
-  // The log needs an entry and a checkpoint, which a new database does not have.
-  await signUp(page);
-  await accountTab(page, 'Send').click();
-  await chooseFile(page, textFile('log.txt', 'an entry'));
-  await page.getByRole('button', { name: 'Seal and get link' }).click();
-  await other.goto(await page.getByLabel('Send this link').inputValue());
-  await other.getByRole('button', { name: 'Open it' }).click();
-  await expect(other.getByText(/The sender now has a signed receipt/)).toBeVisible();
-  expect((await page.request.get('/cdn-cgi/local/scheduled')).ok()).toBe(true);
+testWithRoutes(
+  'the public log can be recomputed, and a rewritten one is caught',
+  async ({ page, other }) => {
+    test.slow();
+    // The log needs an entry and a checkpoint, which a new database does not have.
+    await signUp(page);
+    await accountTab(page, 'Send').click();
+    await chooseFile(page, textFile('log.txt', 'an entry'));
+    await page.getByRole('button', { name: 'Seal and get link' }).click();
+    await other.goto(await page.getByLabel('Send this link').inputValue());
+    await other.getByRole('button', { name: 'Open it' }).click();
+    await expect(other.getByText(/The sender now has a signed receipt/)).toBeVisible();
+    expect((await page.request.get('/cdn-cgi/local/scheduled')).ok()).toBe(true);
 
-  await page.goto('/receipts');
-  await page.getByRole('button', { name: 'Recheck the whole log' }).click();
-  await expect(page.getByText(/^All \d+ entries fit/)).toBeVisible();
-  await page.route('**/api/receipts/log?after=0', async (route) => {
-    const response = await route.fetch();
-    const { entries } = (await response.json()) as { entries: string[] };
-    entries[0] = toBase64Url(randomBytes(32));
-    await route.fulfill({ json: { entries } });
-  });
-  await page.getByRole('button', { name: 'Recheck the whole log' }).click();
-  await expect(page.getByText(/The log does not fit checkpoint/)).toBeVisible();
-});
+    await page.goto('/receipts');
+    await page.getByRole('button', { name: 'Recheck the whole log' }).click();
+    await expect(page.getByText(/^All \d+ entries fit/)).toBeVisible();
+    await page.route('**/api/receipts/log?after=0', async (route) => {
+      const response = await route.fetch();
+      const { entries } = (await response.json()) as { entries: string[] };
+      entries[0] = toBase64Url(randomBytes(32));
+      await route.fulfill({ json: { entries } });
+    });
+    await page.getByRole('button', { name: 'Recheck the whole log' }).click();
+    await expect(page.getByText(/The log does not fit checkpoint/)).toBeVisible();
+  },
+);
 
 test('the official age tool opens the saved copy', async ({ page, other }) => {
   const age = process.env.AGE_BIN;
