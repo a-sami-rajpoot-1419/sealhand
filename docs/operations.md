@@ -57,7 +57,16 @@ Keep a copy of `HASH_KEY` offline: **without it, nobody can sign in again**, eve
 
 ## Updating
 
-Merge into `main`. The last job in [ci.yml](../.github/workflows/ci.yml) waits for all checks, then:
+Merge a pull request into `main`. Two rules under **Settings > Rules** guard it:
+
+- **main** has no exceptions: only pull requests, the check `passed` must be green, no force-push or deletion.
+- **review** asks for the owner's approval of the latest version. Only an admin can merge without it, because
+  GitHub does not let people approve their own work.
+
+People without write access also need approval before their pull requests run any check. Someone who is added
+as a collaborator does not, but still needs the owner's approval to merge.
+
+The last job in [ci.yml](../.github/workflows/ci.yml) waits for all checks, then:
 
 1. applies new migrations. They only add, so the version that is online keeps working;
 2. puts the site and the API online together;
