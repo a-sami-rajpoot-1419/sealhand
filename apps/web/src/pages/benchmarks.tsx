@@ -1,6 +1,7 @@
 import published from '@sealhand/bench/published.json';
 import { percentile } from '@sealhand/bench/results';
 import type { ReactNode } from 'react';
+import { BackLink, HOME } from '@/components/back-link';
 import { PageMeta } from '@/components/page-meta';
 import { SERVICES, SERVICES_CHECKED } from '@/content/services';
 import { SITE } from '@/content/site';
@@ -107,6 +108,7 @@ export function BenchmarksPage() {
       <PageMeta path="/benchmarks" />
       <div className="mx-auto w-full max-w-3xl space-y-12 px-5 py-14 sm:px-8">
         <div>
+          <BackLink {...HOME} />
           <h1 className="text-4xl font-semibold sm:text-5xl">How fast is it?</h1>
           <p className="mt-4 text-lg text-muted-foreground">
             Fast enough that the upload is what you wait for, but not the fastest. A program on your

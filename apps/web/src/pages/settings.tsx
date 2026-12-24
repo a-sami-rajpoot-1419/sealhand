@@ -13,10 +13,10 @@ import {
 } from '@/features/account/account-actions';
 import { useAccount } from '@/features/account/account-context';
 import { exportData } from '@/features/account/export-data';
-import { NewPasswordField } from '@/features/account/new-password-field';
-import { passwordProblem } from '@/features/account/password-rules';
 import { RecoveryKeyCard } from '@/features/account/recovery-key-card';
 import { UnlockForm } from '@/features/account/unlock-form';
+import { NewPasswordField } from '@/features/password/new-password-field';
+import { passwordProblem } from '@/features/password/password-rules';
 import { useTask } from '@/hooks/use-task';
 import { saveBlob } from '@/lib/download';
 import { explain } from '@/lib/explain';
@@ -81,7 +81,7 @@ function ChangePassword({ email, account }: OpenProps) {
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
     setDone(false);
-    const weak = passwordProblem(next, email);
+    const weak = passwordProblem(next, 'account', email);
     if (!current || weak) {
       setProblems({
         ...(!current && { current: 'Enter your current password.' }),
@@ -120,6 +120,8 @@ function ChangePassword({ email, account }: OpenProps) {
         <NewPasswordField
           ref={nextInput}
           label="New password"
+          kind="account"
+          email={email}
           value={next}
           error={problems.next ?? null}
           onValue={(value) => {

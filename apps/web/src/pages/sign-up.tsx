@@ -3,15 +3,16 @@ import { type SubmitEvent, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
+import { HOME } from '@/components/back-link';
 import { Hero } from '@/components/hero';
 import { PageMeta } from '@/components/page-meta';
 import { Button } from '@/components/ui/button';
 import { createAccount, type OpenAccount } from '@/features/account/account-actions';
 import { useAccount } from '@/features/account/account-context';
 import { EmailCode } from '@/features/account/email-code';
-import { NewPasswordField } from '@/features/account/new-password-field';
-import { passwordProblem } from '@/features/account/password-rules';
 import { RecoveryKeyCard } from '@/features/account/recovery-key-card';
+import { NewPasswordField } from '@/features/password/new-password-field';
+import { passwordProblem } from '@/features/password/password-rules';
 import { useTask } from '@/hooks/use-task';
 import { explain } from '@/lib/explain';
 
@@ -32,6 +33,7 @@ export function SignUpPage() {
     <>
       <PageMeta path="/sign-up" />
       <Hero
+        back={HOME}
         title="Keep track of what you send."
         lead="A free account sends files up to 50 MB, keeps them for up to 7 days, and shows you when they were opened."
       >
@@ -109,7 +111,7 @@ function ChoosePassword({ email, onCreated }: ChoosePasswordProps) {
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    const found = passwordProblem(password, email);
+    const found = passwordProblem(password, 'account', email);
     if (found) {
       setProblem(found);
       input.current?.focus();
@@ -135,6 +137,8 @@ function ChoosePassword({ email, onCreated }: ChoosePasswordProps) {
       <NewPasswordField
         ref={input}
         label="Password"
+        kind="account"
+        email={email}
         value={password}
         error={problem}
         onValue={(value) => {

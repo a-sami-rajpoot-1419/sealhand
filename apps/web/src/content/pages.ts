@@ -13,7 +13,7 @@ export const PAGES: Record<string, PageInfo> = {
   '/': {
     title: 'Sealhand: send files only they can open',
     description:
-      'Send files and payment details that only the right person can open. Encrypted in your browser, free, and no account needed for files up to 25 MB.',
+      'Send files, texts and payment details that only the right person can open. Encrypted in your browser, free, no account needed up to 25 MB.',
   },
   '/lock': {
     title: 'Lock a file with a password on your device',
@@ -31,7 +31,7 @@ export const PAGES: Record<string, PageInfo> = {
       'Open files locked by Sealhand on your own computer with the free age tool, even if this site is gone. Three steps and one command.',
   },
   '/benchmarks': {
-    title: 'How fast is Sealhand?',
+    title: 'Sealhand benchmarks: how fast is it?',
     description:
       'Measured times and memory for encrypting files with Sealhand, age, hat.sh and the browser itself, and the size limits of other services.',
   },
@@ -43,7 +43,7 @@ export const PAGES: Record<string, PageInfo> = {
   '/report': {
     title: 'Report a file',
     description:
-      'Tell us about a harmful, fraudulent or stolen file that was sent through Sealhand. We can stop the link and block the sender.',
+      'Tell us about a harmful, fraudulent or stolen file that was sent through Sealhand. We can stop the link, and check the file if you let us.',
   },
   '/sign-up': {
     title: 'Create a free account',

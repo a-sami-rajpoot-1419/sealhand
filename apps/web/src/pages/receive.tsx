@@ -20,9 +20,9 @@ export function ReceivePage() {
 
   return (
     <>
-      <PageMeta title="Open a sealed file" />
+      <PageMeta title="Open something sealed" />
       <Hero
-        title="Someone sealed a file for you."
+        title="Someone sealed something for you."
         lead="It was locked before it left their device. Your browser unlocks it here, and we never see what is inside."
       >
         <ReceivePanel key={`${shareId}#${secret}`} shareId={shareId} secretText={secret} />

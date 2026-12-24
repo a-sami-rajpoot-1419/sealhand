@@ -36,6 +36,12 @@ export function SiteHeader() {
           >
             Lock a file
           </Link>
+          <Link
+            to="/benchmarks"
+            className="hidden rounded-md px-3 py-2 text-base text-field-muted hover:text-field-foreground lg:block"
+          >
+            Benchmarks
+          </Link>
           {status === 'in' && (
             <Link to="/account" className="rounded-md px-3 py-2 text-base font-medium">
               My files
