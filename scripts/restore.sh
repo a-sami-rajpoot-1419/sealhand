@@ -26,6 +26,6 @@ $$;
 SQL
   # Without this, a damaged backup would end the input early and its first part would be saved.
   "${AGE_BIN:-age}" -d -i "$key" "$backup" || echo 'do $$ begin raise exception $e$The backup could not be opened$e$; end $$;'
-} | docker run --rm -i --network host -e ADMIN_DATABASE_URL postgres:17-alpine sh -c \
+} | docker run --rm -i --network host -e ADMIN_DATABASE_URL postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 sh -c \
   'psql "$ADMIN_DATABASE_URL" -X -q -o /dev/null -1 -v ON_ERROR_STOP=1'
 echo 'Restored. Everyone has to sign in again.'

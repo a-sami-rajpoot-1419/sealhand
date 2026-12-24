@@ -22,7 +22,7 @@ case "$ADMIN_DATABASE_URL" in
   *@127.0.0.1:* | *@localhost:*) ;;
   *) tls=(-e PGSSLMODE=verify-full -e PGSSLROOTCERT=/ca.crt -v "$PWD/supabase/ca.crt:/ca.crt:ro") ;;
 esac
-docker run --rm --network host -e ADMIN_DATABASE_URL "${tls[@]}" postgres:17-alpine sh -c \
+docker run --rm --network host -e ADMIN_DATABASE_URL "${tls[@]}" postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 sh -c \
   'pg_dump "$ADMIN_DATABASE_URL" --data-only --no-owner --no-privileges \
     --table="app.*" --exclude-table-data=app.sessions --exclude-table-data=app.rate_limits \
     --table=auth.users --table=auth.identities' |
