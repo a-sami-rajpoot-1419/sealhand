@@ -29,27 +29,40 @@ export const DEFAULTS: Draft = { once: true, ageSeconds: 24 * 3600, protect: fal
 interface SealOptionsProps {
   /** What is being sealed, shown first in the form. */
   children: ReactNode;
+  /** Whether the thing itself is complete, such as every field of the payment details. */
+  ready?: boolean;
   draft: Draft;
   lifetimes: typeof ANONYMOUS_LIFETIMES;
   onChange: (change: Partial<Draft>) => void;
   onSend: (options: SendOptions) => void;
+  /** Missing for payment details, which need a link of their own. */
+  toInbox?: { on: boolean; ready: boolean; fields: ReactNode; onToggle: (on: boolean) => void };
 }
 
-export function SealOptions({ children, draft, lifetimes, onChange, onSend }: SealOptionsProps) {
+export function SealOptions({
+  children,
+  ready = true,
+  draft,
+  lifetimes,
+  onChange,
+  onSend,
+  toInbox,
+}: SealOptionsProps) {
   const { once, protect, password } = draft;
+  const inbox = toInbox?.on === true;
   // Signing out can remove the lifetime that was chosen.
   const ageSeconds = lifetimes.some(({ seconds }) => seconds === draft.ageSeconds)
     ? draft.ageSeconds
     : DEFAULTS.ageSeconds;
   const id = useId();
-  const [problem, setProblem] = useState<string | null>(null);
+  const [visited, setVisited] = useState(false);
+  const weak = protect && !inbox ? passwordProblem(password, 'link') : null;
   const passwordInput = useRef<HTMLInputElement>(null);
 
   const submit = (event: SubmitEvent): void => {
     event.preventDefault();
-    const weak = protect ? passwordProblem(password, 'link') : null;
     if (weak) {
-      setProblem(weak);
+      setVisited(true);
       passwordInput.current?.focus();
       return;
     }
@@ -60,7 +73,7 @@ export function SealOptions({ children, draft, lifetimes, onChange, onSend }: Se
     <form onSubmit={submit} noValidate className="space-y-6">
       {children}
 
-      <fieldset>
+      <fieldset hidden={inbox}>
         <legend className="text-base font-medium">Delete it after</legend>
         <div className="mt-2 grid grid-cols-3 gap-2">
           {lifetimes.map(({ seconds, label }) => (
@@ -87,8 +100,13 @@ export function SealOptions({ children, draft, lifetimes, onChange, onSend }: Se
         <Setting
           id={`${id}-once`}
           title="Open once"
-          detail="After one person opens it, the link stops working."
-          checked={once}
+          detail={
+            inbox
+              ? 'Not for an inbox. The owner deletes it when they are done with it.'
+              : 'After one person opens it, the link stops working.'
+          }
+          checked={once && !inbox}
+          disabled={inbox}
           onChange={(on) => {
             onChange({ once: on });
           }}
@@ -96,31 +114,54 @@ export function SealOptions({ children, draft, lifetimes, onChange, onSend }: Se
         <Setting
           id={`${id}-protect`}
           title="Add a password"
-          detail="Tell them the password some other way, such as by phone."
-          checked={protect}
+          detail={
+            inbox
+              ? 'Not needed. Only the owner of the inbox can open it.'
+              : 'Tell them the password some other way, such as by phone.'
+          }
+          checked={protect && !inbox}
+          disabled={inbox}
           onChange={(on) => {
             onChange({ protect: on });
-            setProblem(null);
+            setVisited(false);
           }}
         />
-        {protect && (
+        {protect && !inbox && (
           <NewPasswordField
             ref={passwordInput}
             label="Password"
             kind="link"
             value={password}
-            error={problem}
+            error={visited ? weak : null}
+            required
             help="We never see it and cannot recover it. After 20 wrong tries the link ends."
             onValue={(value) => {
               onChange({ password: value });
-              setProblem(null);
+            }}
+            onBlur={() => {
+              if (password) setVisited(true);
             }}
           />
         )}
+        {toInbox && (
+          <Setting
+            id={`${id}-inbox`}
+            title="Send to an inbox link"
+            detail="Goes straight into someone's Sealhand inbox. There is no link to pass on."
+            checked={inbox}
+            onChange={toInbox.onToggle}
+          />
+        )}
+        {inbox && toInbox.fields}
       </div>
 
-      <Button type="submit" size="lg" className="w-full">
-        Seal and get link
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full"
+        disabled={!ready || Boolean(weak) || (inbox && !toInbox.ready)}
+      >
+        {inbox ? 'Seal and send' : 'Seal and get link'}
       </Button>
     </form>
   );
@@ -131,10 +172,11 @@ interface SettingProps {
   title: string;
   detail: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (on: boolean) => void;
 }
 
-function Setting({ id, title, detail, checked, onChange }: SettingProps) {
+function Setting({ id, title, detail, checked, disabled, onChange }: SettingProps) {
   return (
     <div className="flex items-start justify-between gap-6">
       <div>
@@ -148,6 +190,7 @@ function Setting({ id, title, detail, checked, onChange }: SettingProps) {
       <Switch
         id={id}
         checked={checked}
+        disabled={disabled}
         onCheckedChange={onChange}
         aria-describedby={`${id}-detail`}
         className="mt-0.5"

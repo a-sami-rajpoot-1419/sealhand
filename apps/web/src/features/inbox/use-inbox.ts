@@ -10,7 +10,7 @@ import type { OpenedInboxItem } from '@/workers/operations';
 
 type Wire = ListInboxResponse['items'][number];
 
-export interface InboxItem extends Pick<Wire, 'id' | 'size' | 'opens' | 'createdAt' | 'expiresAt'> {
+export interface InboxItem extends Omit<Wire, 'sealedIdentity' | 'sealedMetadata' | 'opens'> {
   /** Null when it was damaged or never sealed properly. */
   opened: OpenedInboxItem | null;
 }
@@ -32,10 +32,11 @@ async function loadPage(
   };
   const opened = await runCrypto('openInbox', input, signal ? { signal } : {});
   return {
-    items: items.map(({ id, size, opens, createdAt, expiresAt }, i) => ({
+    items: items.map(({ id, state, size, openedAt, createdAt, expiresAt }, i) => ({
       id,
+      state,
       size,
-      opens,
+      openedAt,
       createdAt,
       expiresAt,
       opened: opened[i] ?? null,
@@ -53,7 +54,7 @@ export function useInbox(account: OpenAccount) {
 
   const fail = useCallback(
     (failure: unknown) => {
-      if (failure instanceof AppError && failure.code === 'unauthenticated') expire();
+      if (failure instanceof AppError && failure.code === 'unauthenticated') expire('elsewhere');
       else setError(explain(failure));
     },
     [expire],
@@ -86,17 +87,37 @@ export function useInbox(account: OpenAccount) {
     }
   }, [account, next, fail]);
 
-  const remove = useCallback(async (id: string) => {
-    await api.removeInboxItem(id);
+  const change = useCallback((id: string, now: Partial<InboxItem>) => {
+    setItems((list) => list?.map((item) => (item.id === id ? { ...item, ...now } : item)) ?? null);
+  }, []);
+
+  /** The file goes, and its entry stays in the history. */
+  const remove = useCallback(
+    async (id: string) => {
+      await api.removeInboxItem(id);
+      change(id, { state: 'deleted' });
+    },
+    [change],
+  );
+
+  const forget = useCallback(async (id: string) => {
+    await api.forgetInboxItem(id);
     setItems((list) => list?.filter((item) => item.id !== id) ?? null);
   }, []);
+
+  const markOpened = useCallback(
+    (id: string) => {
+      change(id, { openedAt: new Date().toISOString() });
+    },
+    [change],
+  );
 
   const reload = useCallback(() => {
     setError(null);
     setAttempt((count) => count + 1);
   }, []);
 
-  return { items, hasMore: next !== null, error, loadMore, remove, reload };
+  return { items, hasMore: next !== null, error, loadMore, remove, forget, markOpened, reload };
 }
 
 export const seedOf = (item: OpenedInboxItem): Uint8Array => fromBase64Url(item.metadata.digest);

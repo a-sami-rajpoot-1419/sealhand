@@ -1,12 +1,17 @@
 import type { ShareState } from '@sealhand/shared';
+import { Clock, Eye, EyeOff, Hash, Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ConfirmationWords } from '@/components/confirmation-words';
 import { CopyField } from '@/components/copy-field';
+import { Facts } from '@/components/facts';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
 import { Seal } from '@/components/seal';
+import { SideNotes } from '@/components/side-notes';
+import { StatusChip } from '@/components/status-chip';
 import { Button } from '@/components/ui/button';
+import { useNow } from '@/hooks/use-now';
 import { api } from '@/lib/api';
 import { formatDeadline, formatSize } from '@/lib/format';
 import { ENDINGS, type EndedState, isEnded, openedText } from './ended';
@@ -35,12 +40,15 @@ export function SentPanel(props: SentPanelProps) {
   );
 }
 
+const isSoon = (iso: string, now: number): boolean => new Date(iso).getTime() - now < 3_600_000;
+
 interface PanelProps extends SentPanelProps {
   state: ShareState;
   opens: number;
 }
 
 function Panel({ sent, again, onAgain, state, opens }: PanelProps) {
+  const now = useNow();
   const [removal, setRemoval] = useState<'none' | 'working' | 'done' | 'failed'>('none');
 
   const current = removal === 'done' ? 'revoked' : state;
@@ -82,22 +90,61 @@ function Panel({ sent, again, onAgain, state, opens }: PanelProps) {
 
       {sent.words && <Words words={sent.words} />}
 
-      <ul className="space-y-2 text-base text-muted-foreground">
-        <li>
-          {sent.options.once ? 'Works for one opening, ' : 'Works '}
-          for the next {formatDeadline(sent.expiresAt)}.
-        </li>
-        <li>{openedText(opens)}. This page tells you when that changes.</li>
-        {sent.options.password !== null ? (
-          <li>Give them the password separately. Without it, the link opens nothing.</li>
-        ) : (
-          <li>Anyone with the whole link can open it, so send it privately.</li>
-        )}
-        {sent.receipts && (
-          <li>You will find a signed receipt in your sent files once it is opened.</li>
-        )}
-        <li>They will see this same seal. If theirs looks different, it is not yours.</li>
-      </ul>
+      <Facts
+        facts={[
+          {
+            label: 'State',
+            value: (
+              <StatusChip tone={opens > 0 ? 'good' : 'attention'} icon={opens > 0 ? Eye : EyeOff}>
+                {openedText(opens)}
+              </StatusChip>
+            ),
+          },
+          {
+            label: 'Can be opened',
+            value: (
+              <StatusChip tone="plain" icon={Hash}>
+                {sent.options.once ? 'Once' : 'Any number of times'}
+              </StatusChip>
+            ),
+          },
+          {
+            label: 'Works for',
+            value: (
+              <StatusChip tone={isSoon(sent.expiresAt, now) ? 'attention' : 'plain'} icon={Clock}>
+                {formatDeadline(sent.expiresAt, now)}
+              </StatusChip>
+            ),
+          },
+          {
+            label: 'Password',
+            value:
+              sent.options.password === null ? (
+                <StatusChip tone="plain" icon={LockOpen}>
+                  None
+                </StatusChip>
+              ) : (
+                <StatusChip tone="good" icon={Lock}>
+                  Needed
+                </StatusChip>
+              ),
+          },
+        ]}
+      />
+
+      <SideNotes
+        title="Before you send the link"
+        notes={[
+          sent.options.password === null
+            ? 'Anyone with the whole link can open it, so send it privately.'
+            : 'Give them the password separately. Without it, the link opens nothing.',
+          'They will see this same seal. If theirs looks different, it is not yours.',
+          ...(sent.receipts
+            ? ['You will find a signed receipt in your sent files once it is opened.']
+            : []),
+          'This page tells you when it is opened. The key is only in the link, so copy it before you close the page.',
+        ]}
+      />
 
       <FormError
         message={
@@ -110,7 +157,7 @@ function Panel({ sent, again, onAgain, state, opens }: PanelProps) {
         <Button variant="secondary" onClick={onAgain}>
           {again}
         </Button>
-        <Button variant="ghost" onClick={remove} disabled={removal === 'working'}>
+        <Button variant="ghost" onClick={remove} busy={removal === 'working'}>
           Stop this link
         </Button>
       </div>
@@ -155,7 +202,7 @@ function Ended({ sent, state, byHand, onAgain }: EndedProps) {
       {state === 'consumed' && sent.receipts && (
         <p className="mt-2 text-muted-foreground">
           The signed receipt is in{' '}
-          <Link to="/account" className="text-foreground underline underline-offset-4">
+          <Link to="/account/sent" className="text-foreground underline underline-offset-4">
             your sent files
           </Link>
           .
