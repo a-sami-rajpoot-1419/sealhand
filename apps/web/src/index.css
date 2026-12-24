@@ -37,8 +37,8 @@
   --shadow-sheet: 0 24px 48px -28px rgb(24 32 74 / 0.45);
 }
 
-/* Registered post: marigold envelope, navy ink, vermilion wax. The wax colours belong to seals only,
-   so a seal always stands out and is never mistaken for a button or an error. */
+/* Registered post: marigold envelope, navy ink, vermilion wax. The wax colours belong to seals and
+   the logo, so a seal always stands out and is never mistaken for a button or an error. */
 :root {
   color-scheme: light;
   --marigold: #ffc53a;

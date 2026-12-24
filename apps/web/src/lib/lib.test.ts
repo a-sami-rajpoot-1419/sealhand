@@ -3,7 +3,7 @@ import { WorkerError } from './crypto-client';
 import { explain } from './explain';
 import { safeFileName } from './file-name';
 import { formatDeadline, formatSize } from './format';
-import { BRAND_SEED, drawSeal } from './seal';
+import { drawSeal } from './seal';
 
 it.each([
   [0, '0 bytes'],
@@ -26,10 +26,11 @@ it.each([
 });
 
 it('draws the same seal for the same file and a different one after any change', () => {
-  const other = BRAND_SEED.slice();
+  const seed = Uint8Array.from({ length: 23 }, (_, i) => i * 11);
+  const other = seed.slice();
   other[0] = 41;
-  expect(drawSeal(BRAND_SEED)).toEqual(drawSeal(BRAND_SEED.slice()));
-  expect(drawSeal(other)).not.toEqual(drawSeal(BRAND_SEED));
+  expect(drawSeal(seed)).toEqual(drawSeal(seed.slice()));
+  expect(drawSeal(other)).not.toEqual(drawSeal(seed));
 });
 
 it.each([

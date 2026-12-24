@@ -55,8 +55,3 @@ export function drawSeal(seed: Uint8Array): SealShape {
   const rings = byte(22) % 3 === 0 ? [] : [round(inner - 2)];
   return { edge: `M${at(0).join(' ')}${curves.join('')}Z`, spokes, rings, dots };
 }
-
-/** The mark used in the header and icon. */
-export const BRAND_SEED = Uint8Array.from([
-  40, 180, 90, 210, 60, 150, 230, 30, 120, 200, 70, 160, 110, 2, 3, 8, 128, 170, 0, 9, 1, 0, 1,
-]);
