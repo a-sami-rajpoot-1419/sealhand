@@ -7,7 +7,8 @@ test('a file is locked and unlocked without the network', async ({ page, context
   await page.goto('/lock');
   await chooseFile(page, { ...textFile('Diary (1).txt', ''), buffer: plain });
   await page.getByLabel('Password', { exact: true }).fill('short');
-  await page.getByRole('button', { name: 'Lock and save' }).click();
+  await page.getByLabel('Password', { exact: true }).blur();
+  await expect(page.getByRole('button', { name: 'Lock and save' })).toBeDisabled();
   await expect(page.getByText('Use at least 8 characters.')).toBeVisible();
   await page.getByLabel('Password', { exact: true }).fill('plum kettle river');
 

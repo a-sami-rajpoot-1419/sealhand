@@ -1,9 +1,11 @@
 import { newEmail } from '../stack/mail.ts';
 import {
+  accountTab,
   chooseFile,
   confirmEmail,
   contentOf,
   expect,
+  fillNewAccount,
   PASSWORD,
   sendFile,
   signIn,
@@ -11,15 +13,17 @@ import {
   takeRecoveryKey,
   test,
   textFile,
+  unlock,
 } from './fixtures.ts';
 
 const NEW_PASSWORD = 'violet harbour signal';
 
 test('sent files are listed, stay private and can be stopped', async ({ page, other }) => {
   await signUp(page);
+  await accountTab(page, 'Sent files').click();
   await expect(page.getByRole('heading', { name: 'Nothing sent yet' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Send a file' }).click();
+  await page.getByRole('link', { name: 'Send something new' }).click();
   await expect(page.getByText('Up to 50 MB')).toBeVisible();
   await chooseFile(page, textFile('Contract.txt', 'signed'));
   await page.getByText('7 days').click();
@@ -27,15 +31,14 @@ test('sent files are listed, stay private and can be stopped', async ({ page, ot
   await expect(page.getByRole('heading', { name: 'Sealed and ready' })).toBeVisible();
   const link = await page.getByLabel('Send this link').inputValue();
 
-  await page.getByRole('link', { name: 'My files' }).click();
+  await accountTab(page, 'Sent files').click();
   await expect(page.getByRole('heading', { name: 'Contract.txt' })).toBeVisible();
   await expect(page.getByText('Not opened yet')).toBeVisible();
 
   // Reloading forgets the keys, so the name is unreadable until the password is typed.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Name locked' })).toBeVisible();
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Unlock' }).click();
+  await unlock(page);
   await expect(page.getByRole('heading', { name: 'Contract.txt' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Stop the link for Contract.txt' }).click();
@@ -49,7 +52,7 @@ test('a lost answer while signing up does not lose the account', async ({ page }
   const email = newEmail();
   await page.goto('/sign-up');
   await confirmEmail(page, email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await fillNewAccount(page);
   await page.route('**/api/account', async (route) => {
     await route.fetch();
     await route.abort();
@@ -61,7 +64,7 @@ test('a lost answer while signing up does not lose the account', async ({ page }
   await create.click();
   await expect(page.getByRole('alert')).toContainText('already exists from your first try');
   await signIn(page, email, PASSWORD);
-  await expect(page.getByRole('heading', { name: 'Sent files' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hello, Ana.' })).toBeVisible();
 });
 
 test('a forgotten password is recovered with the key', async ({ page, other }) => {
@@ -76,11 +79,11 @@ test('a forgotten password is recovered with the key', async ({ page, other }) =
   await expect(other.getByRole('heading', { name: 'Use your recovery key' })).toBeFocused();
   await other.getByLabel('Recovery key').fill(recoveryKey.slice(0, 20));
   await other.getByLabel('New password').fill(NEW_PASSWORD);
-  await other.getByRole('button', { name: 'Set new password' }).click();
-  await expect(other.getByRole('alert')).toContainText('has a typo or is incomplete');
+  await expect(other.getByText(/has a typo or is incomplete/)).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Set new password' })).toBeDisabled();
   await other.getByLabel('Recovery key').fill(recoveryKey.toLowerCase());
   await other.getByRole('button', { name: 'Set new password' }).click();
-  await expect(other.getByRole('heading', { name: 'Sent files' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'Hello, Ana.' })).toBeVisible();
 
   // The first device was signed out by the recovery, and sending there still works.
   await page.goto('/');
@@ -90,20 +93,20 @@ test('a forgotten password is recovered with the key', async ({ page, other }) =
 
 test('a session that ended elsewhere is explained when sending', async ({ page, other }) => {
   const { email } = await signUp(page);
-  await page.getByRole('link', { name: 'Send a file' }).click();
+  await accountTab(page, 'Send').click();
   await chooseFile(page, textFile('note.txt', 'hello'));
 
   await signIn(other, email, PASSWORD);
-  await other.getByRole('link', { name: 'Settings' }).click();
+  await accountTab(other, 'Settings').click();
+  await other.getByRole('button', { name: 'Change password' }).click();
   await other.getByLabel('Current password').fill(PASSWORD);
   await other.getByLabel('New password').fill(NEW_PASSWORD);
-  await other.getByRole('button', { name: 'Change password' }).click();
+  await other.getByRole('button', { name: 'Save new password' }).click();
   await expect(other.getByText('Password changed.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Seal and get link' }).click();
-  await expect(page.getByRole('alert')).toContainText('You have been signed out');
-  await page.getByRole('button', { name: 'Seal and get link' }).click();
-  await expect(page.getByRole('heading', { name: 'Sealed and ready' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByText(/You were signed out\. Your session was over/)).toBeVisible();
 });
 
 test('settings change the keys, export the data and delete the account', async ({ page }) => {
@@ -113,30 +116,36 @@ test('settings change the keys, export the data and delete the account', async (
   await sendFile(page, textFile('Lease.txt', 'signed'));
   // sendFile loads the page afresh, so the account is locked again.
   await page.goto('/account/settings');
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Unlock' }).click();
+  await unlock(page);
 
-  await page.getByLabel('Your password').fill('wrong one entirely');
   await page.getByRole('button', { name: 'Make a new recovery key' }).click();
+  await page.getByLabel('Your password').fill('wrong one entirely');
+  await page.getByRole('button', { name: 'Make it now' }).click();
   await expect(page.getByRole('alert')).toContainText('not your current password');
   await page.getByLabel('Your password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Make a new recovery key' }).click();
+  await page.getByRole('button', { name: 'Make it now' }).click();
   await takeRecoveryKey(page);
 
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Save my data' }).click(),
-  ]);
-  const data = JSON.parse((await contentOf(download)).toString()) as { email: string };
-  expect(data).toMatchObject({ email, sentFiles: [{ state: 'ready' }] });
+  const saved = async (format: string): Promise<string> => {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: format }).click(),
+    ]);
+    return (await contentOf(download)).toString();
+  };
+  expect(JSON.parse(await saved('Everything (JSON)'))).toMatchObject({
+    email,
+    profile: { first: 'Ana', last: 'Khan' },
+    sentFiles: [{ state: 'ready', name: null }],
+  });
+  expect(await saved('Spreadsheet (CSV)')).toContain('Sent by link');
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await signIn(page, email, PASSWORD);
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await accountTab(page, 'Settings').click();
   await page.getByRole('button', { name: 'Delete account' }).click();
-  await page.getByRole('button', { name: 'Delete my account for good' }).click();
-  await expect(page.getByText('Enter your password to confirm.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete my account for good' })).toBeDisabled();
   const confirm = page.getByLabel('Your password').last();
   await confirm.fill(PASSWORD);
   await page.getByRole('button', { name: 'Delete my account for good' }).click();

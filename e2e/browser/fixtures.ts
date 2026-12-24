@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { type Download, expect, type Page, test as base } from '@playwright/test';
+import { type Download, expect, type Locator, type Page, test as base } from '@playwright/test';
 import { emailedCode, newEmail } from '../stack/mail.ts';
 
 export const PASSWORD = 'copper lantern orbit';
@@ -110,19 +110,39 @@ export async function confirmEmail(page: Page, email: string): Promise<void> {
 export async function takeRecoveryKey(page: Page): Promise<string> {
   await expect(page.getByRole('heading', { name: 'Save your recovery key' })).toBeFocused();
   const key = await page.getByTestId('recovery-key').innerText();
-  await page.getByLabel(/I have saved it/).check();
+  const saved = page.getByLabel(/I have saved it/);
+  // Going on without keeping it must not be possible.
+  await expect(saved).toBeDisabled();
+  const saving = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save as a file' }).click();
+  expect((await contentOf(await saving)).toString()).toContain(key.replaceAll(/\s/g, ''));
+  await saved.check();
   await page.getByRole('button', { name: 'Continue' }).click();
   return key;
+}
+
+export async function fillNewAccount(page: Page): Promise<void> {
+  await page.getByLabel('First name').fill('Ana');
+  await page.getByLabel('Last name').fill('Khan');
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+}
+
+export const accountTab = (page: Page, name: string): Locator =>
+  page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name, exact: true });
+
+export async function unlock(page: Page): Promise<void> {
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Unlock' }).click();
 }
 
 export async function signUp(page: Page): Promise<{ email: string; recoveryKey: string }> {
   const email = newEmail();
   await page.goto('/sign-up');
   await confirmEmail(page, email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await fillNewAccount(page);
   await page.getByRole('button', { name: 'Create account' }).click();
   const recoveryKey = await takeRecoveryKey(page);
-  await expect(page.getByRole('heading', { name: 'Sent files' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hello, Ana.' })).toBeVisible();
   return { email, recoveryKey };
 }
 

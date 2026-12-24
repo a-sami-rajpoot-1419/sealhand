@@ -12,8 +12,7 @@ test('a file with a password reaches the other person once', async ({ page, othe
   await other.reload();
   await expect(other.getByText('This link opens once')).toBeVisible();
 
-  await other.getByRole('button', OPEN).click();
-  await expect(other.getByText('Enter the password the sender gave you')).toBeVisible();
+  await expect(other.getByRole('button', OPEN)).toBeDisabled();
   const password = other.getByLabel('Password from the sender');
   await password.fill('wrong guess');
   await other.getByRole('button', OPEN).click();
@@ -119,10 +118,8 @@ test('a text is shown on the page, and the sender sees that it was opened', asyn
   const text = 'Wi-Fi: <b>harbour</b> & "lamp"\n\n  second line ✓';
   await page.goto('/');
   await page.getByRole('tab', { name: 'Text' }).click();
-  await page.getByRole('button', { name: 'Seal and get link' }).click();
-  await expect(page.getByText('Type or paste something first.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Seal and get link' })).toBeDisabled();
   const entry = page.getByLabel('Your text');
-  await expect(entry).toBeFocused();
   await entry.fill(text);
   // A look at the other tab loses nothing.
   await page.getByRole('tab', { name: 'File' }).click();
@@ -130,7 +127,7 @@ test('a text is shown on the page, and the sender sees that it was opened', asyn
   await expect(entry).toHaveValue(text);
   await page.getByRole('button', { name: 'Seal and get link' }).click();
   await expect(page.getByRole('heading', { name: 'Sealed and ready' })).toBeFocused();
-  await expect(page.getByText('Not opened yet. This page')).toBeVisible();
+  await expect(page.getByText('Not opened yet')).toBeVisible();
 
   let downloads = 0;
   other.on('download', () => downloads++);
@@ -181,7 +178,7 @@ test('a link that opens more than once keeps its timer until it ends', async ({ 
   await page.getByRole('button', { name: 'Seal and get link' }).click();
   await other.goto(await page.getByLabel('Send this link').inputValue());
   await other.getByRole('button', OPEN).click();
-  await expect(page.getByText('Opened once. This page')).toBeVisible();
+  await expect(page.locator('dl').getByText('Opened once')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Stop this link' })).toBeVisible();
   await page.route('**/status', async (route) => {
     const response = await route.fetch();
@@ -204,16 +201,27 @@ test('a new password is hidden, checked while typing, and can be suggested', asy
   await password.fill('password1');
   await expect(rule('8 to 128 characters')).toContainText('done');
   await expect(rule('Not a common or repeated password')).toContainText('not yet');
-  await page.getByRole('button', { name: 'Seal and get link' }).click();
+  await password.blur();
   await expect(page.getByText('one of the first passwords people try')).toBeVisible();
-  await expect(password).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Seal and get link' })).toBeDisabled();
 
   const eye = page.getByRole('button', { name: 'Show password' });
   await eye.hover();
   await expect(eye).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.getByRole('button', { name: 'Suggest a strong password' }).click();
   await expect(password).toHaveValue(/^[a-z]+(-[a-z]+){5}$/);
+  // Others may see the screen, so it stays hidden until someone asks to see it.
+  await expect(password).toHaveAttribute('type', 'password');
+  await expect(page.getByRole('button', { name: 'Copy password' })).toBeVisible();
+  const allowed = (type: 'copy' | 'cut' | 'dragstart') =>
+    password.evaluate(
+      (node, name) => node.dispatchEvent(new Event(name, { bubbles: true, cancelable: true })),
+      type,
+    );
+  for (const type of ['copy', 'cut', 'dragstart'] as const) expect(await allowed(type)).toBe(false);
+  await eye.click();
   await expect(password).toHaveAttribute('type', 'text');
+  expect(await allowed('copy')).toBe(true);
   await expect(rule('Not a common or repeated password')).toContainText('done');
   await page.getByRole('button', { name: 'Hide password' }).click();
   await expect(password).toHaveAttribute('type', 'password');

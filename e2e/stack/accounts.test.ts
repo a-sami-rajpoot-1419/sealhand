@@ -43,7 +43,7 @@ describe('an account', () => {
       authSecret: keys.authSecret,
     });
     expect(await open(reply, 'password', keys.wrapKey)).toEqual(person.vault);
-    expect(await laptop.must('GET', '/account')).toEqual({ email: person.email });
+    expect(await laptop.must('GET', '/account')).toMatchObject({ email: person.email });
   });
 
   it('recovers with the emailed code and recovery key, and ends old sessions', async () => {
@@ -119,7 +119,9 @@ describe('someone who only reaches the inbox', () => {
       'wrong_recovery_key',
     );
     const reset = { recoveryToken, password: request.password };
-    expect(await thief.failure('POST', '/account/reset-password', reset)).toBe('forbidden');
+    expect(await thief.failure('POST', '/account/reset-password', reset)).toBe(
+      'wrong_recovery_key',
+    );
     const { authSecret } = request.password;
     expect(await thief.failure('POST', '/account/delete', { currentAuthSecret: authSecret })).toBe(
       'unauthenticated',

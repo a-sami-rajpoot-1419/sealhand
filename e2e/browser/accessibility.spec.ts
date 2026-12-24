@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { chooseFile, expect, sendFile, signUp, test, textFile } from './fixtures.ts';
+import { accountTab, chooseFile, expect, sendFile, signUp, test, textFile } from './fixtures.ts';
 
 /** A narrow phone (the smallest width WCAG names), a phone on its side, tablets, a laptop, a monitor. */
 const SCREENS = [
@@ -86,7 +86,7 @@ test('sending, opening and account pages are accessible', async ({ page, other }
   test.slow();
   await signUp(page);
   const long = `${'a-very-long-file-name-'.repeat(6)}.txt`;
-  await page.getByRole('link', { name: 'Send a file' }).click();
+  await accountTab(page, 'Send').click();
   await chooseFile(page, textFile(long, 'x'));
   await page.getByLabel('Add a password').click();
   await check(page);
@@ -103,10 +103,10 @@ test('sending, opening and account pages are accessible', async ({ page, other }
   await other.getByRole('button', { name: 'Open it' }).click();
   await expect(other.getByRole('heading', { name: 'Opened and saved' })).toBeVisible();
   await check(other);
-  await page.getByRole('link', { name: 'My files' }).click();
+  await accountTab(page, 'Sent files').click();
   await expect(page.getByRole('heading', { name: long })).toBeVisible();
   await check(page);
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await accountTab(page, 'Settings').click();
   await page.getByRole('button', { name: 'Delete account' }).click();
   await check(page);
 });
@@ -130,12 +130,12 @@ test('sending and opening a text is accessible', async ({ page, other }) => {
 test('inbox pages are accessible', async ({ page, other }) => {
   test.slow();
   await signUp(page);
-  await page.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await accountTab(page, 'Inbox').click();
   await page.getByRole('button', { name: 'Make my inbox link' }).click();
   await other.goto(await page.getByLabel('Your inbox link').inputValue());
   await chooseFile(other, textFile(`${'a-very-long-file-name-'.repeat(6)}.txt`, 'x'));
   await other.getByLabel('Your name (optional)').fill('A'.repeat(80));
-  await other.getByLabel('Message (optional)').fill('W'.repeat(200));
+  await other.getByLabel('Note (optional)').fill('W'.repeat(200));
   await check(other);
   await other.getByRole('button', { name: 'Seal and send' }).click();
   await expect(other.getByRole('heading', { name: 'Delivered' })).toBeVisible();
@@ -150,8 +150,9 @@ test('payment and receipt pages are accessible', async ({ page, other }) => {
   test.slow();
   await signUp(page);
   await page.getByRole('link', { name: 'Send payment details' }).click();
-  await page.getByRole('button', { name: 'Seal and get link' }).click();
-  await expect(page.getByLabel('Name on the account')).toBeFocused();
+  await page.getByLabel('IBAN', { exact: true }).fill('DE1');
+  await page.getByLabel('Name on the account').focus();
+  await expect(page.getByLabel('IBAN', { exact: true })).toHaveAttribute('aria-invalid', 'true');
   await check(page);
   await page.getByLabel('Name on the account').fill('Harbour Joinery Ltd');
   await page.getByLabel('IBAN', { exact: true }).fill('DE89370400440532013000');
@@ -166,7 +167,7 @@ test('payment and receipt pages are accessible', async ({ page, other }) => {
   await expect(other.getByLabel('IBAN', { exact: true })).toBeVisible();
   await expect(other.getByText(/The sender now has a signed receipt/)).toBeVisible();
   await check(other);
-  await page.getByRole('link', { name: 'My files' }).click();
+  await accountTab(page, 'Sent files').click();
   await page.getByRole('button', { name: /^Six words for/ }).click();
   await check(page);
   await page.getByRole('button', { name: /^Receipts for/ }).click();

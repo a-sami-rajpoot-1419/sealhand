@@ -1,4 +1,4 @@
-import { expect, signUp, test } from './fixtures.ts';
+import { accountTab, expect, signUp, test } from './fixtures.ts';
 
 /** Reads the finished file, as a search engine or a visitor without scripts would. */
 const titleOf = (html: string): string => /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '';
@@ -55,6 +55,7 @@ test.describe('files served', () => {
       `/to/${id}`,
       '/account',
       '/account/inbox',
+      '/review',
       '/account-deleted',
     ]) {
       const response = await request.get(path, { maxRedirects: 0 });
@@ -147,7 +148,9 @@ test('the chosen colours are there before the page is drawn', async ({ page }) =
 test('someone with an account sees that on every page', async ({ page }) => {
   await signUp(page);
   await page.goto('/help/limits');
-  await expect(page.getByRole('link', { name: 'My files' })).toBeVisible();
+  // The page was loaded afresh, so the name is locked again.
+  await page.getByRole('button', { name: 'My account' }).click();
+  await expect(page.getByRole('link', { name: 'Sent files' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
 });
 
@@ -164,7 +167,7 @@ test('new terms are shown until they are accepted', async ({ page }) => {
   await expect(notice.getByRole('link', { name: 'Terms of service' })).toBeVisible();
   await notice.getByRole('button', { name: 'I agree' }).click();
   await expect(notice).toHaveCount(0);
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await accountTab(page, 'Settings').click();
   await expect(notice).toHaveCount(0);
 });
 
