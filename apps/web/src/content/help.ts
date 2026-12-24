@@ -199,7 +199,7 @@ export const HELP: readonly HelpArticle[] = [
       {
         q: 'The code did not arrive.',
         a: [
-          'Look in your spam folder and check the address for typing errors. A code works for 15 minutes, and you can ask for five an hour.',
+          'Look in your spam folder for "Your Sealhand code" and check the address for typing errors. The email comes from an address that ends in brevosend.com, the service that sends our emails. A code works for 15 minutes, and you can ask for five an hour.',
         ],
       },
     ],
