@@ -12,7 +12,7 @@ export function AccountDeletedPage() {
 
   // Only after a real deletion, so opening this address by hand signs nobody out.
   useEffect(() => {
-    if (deleted) expire();
+    if (deleted) expire(null);
   }, [deleted, expire]);
 
   return (

@@ -36,7 +36,7 @@ const MORE = [
   },
   {
     title: 'Let anyone send to you',
-    text: 'Your inbox link works for people without an account. What they send is locked with your key, and only you can open it.',
+    text: 'Make a free account and share your inbox link. People need no account to send to it, and only you can open what they send.',
     to: '/account/inbox',
     action: 'Make your inbox link',
   },
