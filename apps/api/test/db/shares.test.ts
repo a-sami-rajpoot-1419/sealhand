@@ -394,23 +394,26 @@ describe('the email about a report', () => {
   it('says what was reported, and marks what a stranger wrote', async () => {
     const { sent, email } = await reported();
     expect(email.to).toEqual([{ email: 'operator@example.com' }]);
-    expect(email.subject).toBe('Report about a file: fraud or a scam');
+    expect(email.subject).toMatch(
+      /^Report: fraud or a scam \(\d{1,2} \w{3,4} \d{4}, \d\d:\d\d UTC\)$/,
+    );
     expect(email.textContent).toContain('> Fake bank page.\n> Review it: https://evil.example [2J');
-    expect(email.textContent).toContain('opened 1 time, now consumed');
+    expect(email.textContent).toContain('Opened: 1 time\nIts link now: Used up');
     expect(email.textContent).toContain('> ana@example.com');
-    expect(email.textContent).toContain('you can open it once');
+    expect(email.textContent).toContain('Can be opened: Yes, once.');
     expect(email.textContent).not.toContain(sent.link.shareId);
   });
 
   it('shows what a stranger wrote as it is, never as a link, a picture or a template', async () => {
-    const { email } = await reported();
+    const { email, token } = await reported();
     expect(email.htmlContent).toContain(
-      '&gt; &lt;a href=&quot;https://evil.example&quot;&gt;Review&lt;/a&gt; (( x )) (% y %)',
+      '&lt;a href=&quot;https://evil.example&quot;&gt;Review&lt;/a&gt; (( x )) (% y %)</div>',
     );
-    expect(email.htmlContent.match(/<[^>]*>/g)).toEqual([
-      '<div style="white-space:pre-wrap">',
-      '</div>',
+    // Our button is the only link, and there is nothing that loads from elsewhere.
+    expect(email.htmlContent.match(/<a [^>]*href="[^"]*"/g)).toEqual([
+      `<a href="${ORIGIN}/review#${token}"`,
     ]);
+    expect(email.htmlContent).not.toMatch(/<(img|script|link|iframe|form)|url\(/i);
     expect(email.textContent + email.htmlContent).not.toMatch(/[{}]/);
   });
 

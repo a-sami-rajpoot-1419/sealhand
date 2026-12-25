@@ -265,10 +265,17 @@ async function moveAccount(
   await sendEmail(c.get('config'), 'address_changed', {
     to: from,
     subject: 'Your Sealhand account has a new email address',
-    text: [
-      'The email address of your Sealhand account was changed, so this one no longer signs in to it.',
-      `If that was not you, answer this email or write to ${c.get('config').OPERATOR_EMAIL ?? 'us'}.`,
-    ].join('\n\n'),
+    title: 'Your email address was changed',
+    parts: [
+      {
+        kind: 'text',
+        text: 'Your Sealhand account has a new email address, so this one no longer signs in to it.',
+      },
+      {
+        kind: 'text',
+        text: `If that was not you, answer this email or write to ${c.get('config').OPERATOR_EMAIL ?? 'us'}.`,
+      },
+    ],
   });
 }
 
