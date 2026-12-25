@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -15,11 +16,14 @@ import { authenticatorCode } from '../stack/totp.ts';
 import {
   accountTab,
   chooseFile,
+  confirmEmail,
   contentOf,
   expect,
+  fillNewAccount,
   PASSWORD,
   signIn,
   signUp,
+  takeRecoveryKey,
   test,
   textFile,
   unlock,
@@ -298,4 +302,62 @@ test('a report is reviewed once, with its own link', async ({ page, other, reque
   await expect(page.getByRole('heading', { name: 'Decided' })).toBeFocused();
   await page.goto('/review');
   await expect(page.getByRole('heading', { name: 'No review is open here' })).toBeVisible();
+});
+
+test('the country is found by typing, at sign-up and in the settings', async ({ page }) => {
+  await page.goto('/sign-up');
+  await confirmEmail(page, newEmail());
+  const country = page.getByRole('combobox', { name: 'Country or region (optional)' });
+  const options = page.getByRole('option');
+  await country.click();
+  await expect(options).toHaveCount(243);
+  await expect(country).toHaveAttribute('aria-expanded', 'true');
+
+  // Each letter narrows it down.
+  await country.pressSequentially('u');
+  const first = await options.count();
+  await country.pressSequentially('nited');
+  await expect(options.first()).toHaveText('United Arab Emirates');
+  expect(await options.count()).toBeLessThan(first);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Text that is no country cannot stay, and Enter does not send the form with it.
+  await country.fill('Atlantis');
+  await expect(options).toHaveCount(0);
+  await expect(page.getByText('No country found.').first()).toBeVisible();
+  await country.press('Enter');
+  await country.press('Tab');
+  await expect(country).toHaveValue('');
+
+  // By keyboard.
+  await country.fill('uni');
+  await country.press('ArrowDown');
+  await country.press('ArrowUp');
+  await country.press('Enter');
+  await expect(country).toHaveValue('United Arab Emirates');
+  await expect(country).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: 'Clear the choice' }).click();
+  await expect(country).toHaveValue('');
+
+  await country.fill('pak');
+  await options.filter({ hasText: 'Pakistan' }).click();
+  await expect(country).toHaveValue('Pakistan');
+  await fillNewAccount(page);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await takeRecoveryKey(page);
+
+  await accountTab(page, 'Settings').click();
+  await expect(country).toHaveValue('Pakistan');
+  await country.fill('turkey');
+  await country.press('Escape');
+  await expect(country).toHaveValue('Pakistan');
+  await country.fill('turkey');
+  await country.press('Enter');
+  const form = page.locator('form').filter({ has: country });
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form.getByText('Saved.')).toBeVisible();
+  await page.reload();
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(country).toHaveValue('Türkiye');
 });

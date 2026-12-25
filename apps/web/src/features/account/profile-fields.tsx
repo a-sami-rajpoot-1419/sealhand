@@ -1,6 +1,6 @@
 import { type SubmitEvent, useState } from 'react';
 import { FormError } from '@/components/form-error';
-import { SelectField } from '@/components/select-field';
+import { SearchSelect } from '@/components/search-select';
 import { TextField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
 import { allFine, useField } from '@/hooks/use-field';
@@ -49,10 +49,10 @@ export function ProfileFields({ fields }: { fields: ReturnType<typeof useProfile
           maxLength={NAME_MAX}
         />
       </div>
-      <SelectField
+      <SearchSelect
         label="Country or region (optional)"
-        autoComplete="country"
-        empty="Choose one, or leave it empty"
+        placeholder="Type to search, for example Pakistan"
+        nothingFound="No country found. Check the spelling."
         options={COUNTRIES}
         value={fields.country}
         onValue={fields.setCountry}

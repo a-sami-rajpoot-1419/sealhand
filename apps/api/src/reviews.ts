@@ -23,10 +23,15 @@ interface FileRow {
   can_open: boolean;
 }
 
-/** Strangers write this. Without control characters it cannot fake a line of ours. */
+/**
+ * Strangers write this. Without control characters it cannot fake a line of ours, and without curly
+ * brackets Brevo does not take it for a template, which it would fill in or refuse to send.
+ */
 const quote = (text: string): string =>
   text
     .replaceAll(/[^\P{C}\n]/gu, ' ')
+    .replaceAll('{', '(')
+    .replaceAll('}', ')')
     .split('\n')
     .map((line) => `> ${line}`)
     .join('\n');
@@ -67,7 +72,7 @@ export async function sendReviewLink(
     : ['You asked for a new link, because the last review ended without a decision.'];
   const aboutFile = file
     ? [
-        `File: ${size(Number(file.size_bytes))}, sent ${file.sent_at.toISOString()}, opened ${file.opens} times, now ${file.state}.`,
+        `File: ${size(Number(file.size_bytes))}, sent ${file.sent_at.toISOString()}, opened ${file.opens} ${file.opens === 1 ? 'time' : 'times'}, now ${file.state}.`,
         file.can_open
           ? 'The reporter shared its key, so you can open it once, even if its link is used up.'
           : 'The reporter did not share its key, so nobody here can look inside.',
