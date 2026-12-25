@@ -5,7 +5,16 @@ const MAIL = `${setting('MAILPIT_URL')}/api/v1`;
 
 export const newEmail = (): string => `${randomUUID()}@example.test`;
 
-export async function emailedCode(email: string): Promise<string> {
+interface Emailed {
+  subject: string;
+  code: string;
+  /** Where the button leads, if there is one. */
+  link: string | null;
+}
+
+export const emailedCode = async (email: string): Promise<string> => (await emailed(email)).code;
+
+export async function emailed(email: string): Promise<Emailed> {
   for (let attempt = 0; attempt < 40; attempt++) {
     const query = new URLSearchParams({ query: `to:"${email}"` });
     const found = (await (await fetch(`${MAIL}/search?${query}`)).json()) as {
@@ -13,7 +22,11 @@ export async function emailedCode(email: string): Promise<string> {
     };
     const id = found.messages[0]?.ID;
     if (id) {
-      const message = (await (await fetch(`${MAIL}/message/${id}`)).json()) as { Text: string };
+      const message = (await (await fetch(`${MAIL}/message/${id}`)).json()) as {
+        Subject: string;
+        Text: string;
+        HTML: string;
+      };
       await fetch(`${MAIL}/messages`, {
         method: 'DELETE',
         headers: { 'content-type': 'application/json' },
@@ -21,7 +34,9 @@ export async function emailedCode(email: string): Promise<string> {
       });
       const code = /\b\d{8}\b/.exec(message.Text)?.[0];
       if (!code) throw new Error('No code in the email');
-      return code;
+      const link =
+        /<a\s[^>]*?href="([^"]+)"/.exec(message.HTML)?.[1]?.replaceAll('&amp;', '&') ?? null;
+      return { subject: message.Subject, code, link };
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }

@@ -13,6 +13,7 @@ import {
 } from '@/features/account/account-actions';
 import { useAccount } from '@/features/account/account-context';
 import { Authenticator } from '@/features/account/authenticator';
+import { forgetConfirming, missedKey } from '@/features/account/confirming';
 import { exportData } from '@/features/account/export-data';
 import { ProfileForm } from '@/features/account/profile-fields';
 import { ConfirmForm, ProofFields, useProof } from '@/features/account/proof';
@@ -316,6 +317,7 @@ function ChangePasswordForm({ email, account, onCancel, onChanged }: ChangePassw
 }
 
 function NewRecoveryKey({ email, account }: OpenProps) {
+  const [missed, setMissed] = useState(() => missedKey(email));
   const [asking, setAsking] = useState(false);
   const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
   return (
@@ -323,11 +325,19 @@ function NewRecoveryKey({ email, account }: OpenProps) {
       title="Recovery key"
       text="Make a new one if you lost yours or someone may have seen it. The old key stops working at once."
     >
+      {missed && !recoveryKey && (
+        <p className="border-l-4 border-highlight pl-4 font-medium">
+          You never saved your first recovery key. Make a new one now, because without it a
+          forgotten password cannot be replaced.
+        </p>
+      )}
       {recoveryKey ? (
         <RecoveryKeyCard
           recoveryKey={recoveryKey}
           email={email}
           onDone={() => {
+            if (missed) forgetConfirming();
+            setMissed(false);
             setRecoveryKey(null);
           }}
         />

@@ -43,7 +43,8 @@ async function supabase(method: string, path: string, body?: unknown): Promise<u
 
 async function supabaseSettings(): Promise<void> {
   const template = readFileSync(join(import.meta.dirname, 'templates/code.html'), 'utf8');
-  const subject = 'Your Sealhand code';
+  // The code makes every subject different, so mail programs do not hide it behind an older email.
+  const subject = 'Your Sealhand code: {{ .Token }}';
   await supabase('PATCH', '/config/auth', {
     site_url: SITE,
     uri_allow_list: '',

@@ -234,6 +234,13 @@ export const HELP: readonly HelpArticle[] = [
           'Look in your spam folder for "Your Sealhand code" and check the address for typing errors. The email comes from an address that ends in brevosend.com, the service that sends our emails. A code works for 15 minutes, and you can ask for five an hour.',
         ],
       },
+      {
+        q: 'I closed the page while signing up.',
+        a: [
+          'Open the sign-up page again in the same browser. Within 15 minutes of confirming your email you go on where you stopped. Later, up to a day, your email, name and country are still filled in, but we send a new code first. Your password is never kept, so you type it again.',
+          'If you had already made the account but not saved the recovery key, sign in and make a new key in your settings.',
+        ],
+      },
     ],
   },
   {

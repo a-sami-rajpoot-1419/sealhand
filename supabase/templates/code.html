@@ -1,9 +1,102 @@
-<div style="font-family: Georgia, serif; color: #2b2622; max-width: 480px">
-  <p>Your Sealhand code is</p>
-  <p style="font-size: 32px; letter-spacing: 6px; font-family: monospace">{{ .Token }}</p>
-  <p>It works once and expires in 15 minutes.</p>
-  <p>
-    Nobody from Sealhand will ever ask for this code. If you did not ask for it, ignore this email
-    and nothing will change.
-  </p>
-</div>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Your Sealhand code</title>
+  </head>
+  <body style="margin: 0; padding: 0; background: #eceff8">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eceff8">
+      <tr>
+        <td align="center" style="padding: 24px 12px">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            style="
+              max-width: 560px;
+              font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+              text-align: left;
+              color: #18204a;
+            "
+          >
+            <tr>
+              <td
+                bgcolor="#ffc53a"
+                style="
+                  padding: 14px 28px;
+                  border-radius: 12px 12px 0 0;
+                  font-size: 18px;
+                  line-height: 24px;
+                  font-weight: 700;
+                "
+              >
+                Sealhand
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#ffffff" style="padding: 28px 28px 20px; border-radius: 0 0 12px 12px">
+                <h1 style="margin: 0 0 12px; font-size: 22px; line-height: 28px; font-weight: 700">
+                  Your code
+                </h1>
+                <p style="margin: 0 0 16px; font-size: 16px; line-height: 24px">
+                  Type or paste it on the page where you asked for it.
+                </p>
+                <div
+                  style="
+                    margin: 0 0 24px;
+                    padding: 20px 8px;
+                    background: #eceff8;
+                    border-radius: 8px;
+                    text-align: center;
+                    font-family: Consolas, Menlo, monospace;
+                    font-size: 38px;
+                    line-height: 44px;
+                    font-weight: 700;
+                    letter-spacing: 4px;
+                    -webkit-user-select: all;
+                    user-select: all;
+                  "
+                >
+                  {{ .Token }}
+                </div>
+                {{ if ne .RedirectTo .SiteURL }}
+                <p style="margin: 0 0 16px; font-size: 16px; line-height: 24px">
+                  Or press the button, on the device where you want to go on.
+                </p>
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 24px">
+                  <tr>
+                    <td bgcolor="#25327a" style="border-radius: 8px">
+                      <a
+                        href="{{ .RedirectTo }}#code={{ .Token }}&amp;email={{ .Email }}"
+                        style="
+                          display: inline-block;
+                          padding: 14px 28px;
+                          font-size: 16px;
+                          line-height: 20px;
+                          font-weight: 600;
+                          color: #ffffff;
+                          text-decoration: none;
+                        "
+                        >Confirm my email</a
+                      >
+                    </td>
+                  </tr>
+                </table>
+                {{ end }}
+                <p style="margin: 0 0 12px; font-size: 13px; line-height: 20px; color: #505878">
+                  It works once, for 15 minutes.
+                </p>
+                <p style="margin: 0 0 12px; font-size: 13px; line-height: 20px; color: #505878">
+                  Nobody from Sealhand will ever ask you for this code. If you did not ask for it,
+                  ignore this email and nothing will change.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

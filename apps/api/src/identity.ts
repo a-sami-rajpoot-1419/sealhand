@@ -3,7 +3,8 @@ import { z } from 'zod';
 
 /** What we need from Supabase Auth: check a password, send and check a code, manage the user. */
 export interface Identity {
-  sendCode(email: string): Promise<void>;
+  /** With `page`, the email also has a button that opens that address of ours. */
+  sendCode(email: string, page: string | null): Promise<void>;
   /** The user id, or null when the code is wrong or expired. */
   verifyCode(email: string, code: string): Promise<string | null>;
   /** Null when the address or password is wrong. Close the result when done with it. */
@@ -158,8 +159,9 @@ export function supabaseIdentity(
   }
 
   return {
-    async sendCode(email) {
-      await mustSucceed('POST', '/otp', { email, create_user: true });
+    async sendCode(email, page) {
+      const query = page ? `?redirect_to=${encodeURIComponent(page)}` : '';
+      await mustSucceed('POST', `/otp${query}`, { email, create_user: true });
     },
     async verifyCode(email, code) {
       const result = await request('POST', '/verify', { email, token: code, type: 'email' });

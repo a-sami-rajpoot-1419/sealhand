@@ -9,6 +9,7 @@ import { TextField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
 import { recoverAccount } from '@/features/account/account-actions';
 import { useAccount } from '@/features/account/account-context';
+import { forgetConfirming } from '@/features/account/confirming';
 import { EmailCode } from '@/features/account/email-code';
 import { isCode, SecondFactorField } from '@/features/account/proof';
 import { NewPasswordField } from '@/features/password/new-password-field';
@@ -33,6 +34,7 @@ export function RecoverPage() {
         {step.name === 'email' && (
           <EmailCode
             title="First, confirm your email"
+            page="recover"
             onVerified={(email, hasAccount) => {
               setStep(hasAccount ? { name: 'reset', email } : { name: 'none' });
             }}
@@ -47,6 +49,7 @@ export function RecoverPage() {
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => {
+                  forgetConfirming();
                   setStep({ name: 'email' });
                 }}
               >

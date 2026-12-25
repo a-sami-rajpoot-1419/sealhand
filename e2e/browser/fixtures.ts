@@ -116,10 +116,14 @@ export async function sendFile(
   return page.getByLabel('Send this link').inputValue();
 }
 
-export async function confirmEmail(page: Page, email: string): Promise<void> {
+export async function askForCode(page: Page, email: string): Promise<void> {
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Email me a code' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeFocused();
+}
+
+export async function confirmEmail(page: Page, email: string): Promise<void> {
+  await askForCode(page, email);
   await page.getByLabel('8-digit code').fill(await emailedCode(email));
   await page.getByRole('button', { name: 'Continue' }).click();
 }
