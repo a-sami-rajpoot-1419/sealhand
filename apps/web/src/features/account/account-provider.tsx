@@ -34,7 +34,9 @@ const CHECKING: AccountState = { ...OUT, status: 'checking' };
 
 /** Name and country, opened with the account's own key. */
 function useProfile(account: OpenAccount | null, details: AccountResponse | null) {
-  const [opened, setOpened] = useState<{ from: string; profile: Profile | undefined } | null>(null);
+  const [opened, setOpened] = useState<{ by: OpenAccount; profile: Profile | undefined } | null>(
+    null,
+  );
   const sealed = details?.sealedProfile;
 
   useEffect(() => {
@@ -44,7 +46,7 @@ function useProfile(account: OpenAccount | null, details: AccountResponse | null
       // Loaded here, because most visitors have no account and need no encryption code.
       const { openProfile } = await import('./profile');
       const profile = await openProfile(account, sealed);
-      if (current) setOpened({ from: sealed, profile });
+      if (current) setOpened({ by: account, profile });
     };
     open().catch((error: unknown) => {
       // eslint-disable-next-line no-console -- the page works without a name, so only note it
@@ -57,7 +59,8 @@ function useProfile(account: OpenAccount | null, details: AccountResponse | null
 
   if (!account || sealed === undefined) return undefined;
   if (sealed === null) return null;
-  return opened?.from === sealed ? opened.profile : undefined;
+  // After a change, the old one stays until the new one is open. Forms on the page would lose their state.
+  return opened?.by === account ? opened.profile : undefined;
 }
 
 export function AccountProvider({ children }: { children: ReactNode }) {
