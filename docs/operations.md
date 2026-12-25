@@ -24,7 +24,7 @@ values, and later says what is missing or looks wrong. It never shows a value or
 1. Make an account at [brevo.com](https://www.brevo.com).
 2. `EMAIL_SENDER`: add the address under **Senders** and confirm it with the email Brevo sends.
 3. `BREVO_SMTP_LOGIN` and `BREVO_SMTP_KEY`: **SMTP & API > SMTP**. Generate an SMTP key. An API key does not work here.
-4. `BREVO_API_KEY`: **SMTP & API > API Keys > Generate a new API key**. It is shown once and starts with
+4. `BREVO_API_KEY`: **SMTP & API > API Keys & MCP > Generate API key**, with **Restricted** access and only **Transactional email** set to **All**, the lowest level that can send. Brevo turns a key off after 90 days without a call, and can turn it on again. It is shown once and starts with
    `xkeysib-`. The Worker uses it to email you each report. Without it, reports only wait in the database.
 
 **What keeps them safe**

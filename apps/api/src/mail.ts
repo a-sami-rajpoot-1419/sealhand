@@ -10,8 +10,17 @@ interface Email {
   text: string;
 }
 
+const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+
 /**
- * Sends one plain-text email. It never throws, because nothing a visitor does should fail when an
+ * The same text as a page. Without this, Brevo makes one from the plain text and escapes nothing, so
+ * what a stranger wrote could show as a link or a picture.
+ */
+const asHtml = (text: string): string =>
+  `<div style="white-space:pre-wrap">${text.replaceAll(/[&<>"]/g, (sign) => ENTITIES[sign] ?? '')}</div>`;
+
+/**
+ * Sends one email that is only text. It never throws, because nothing a visitor does should fail when an
  * email about it cannot be sent. Codes for signing in do not come from here: Supabase sends those.
  */
 export async function sendEmail(config: Config, kind: string, email: Email): Promise<boolean> {
@@ -28,6 +37,7 @@ export async function sendEmail(config: Config, kind: string, email: Email): Pro
         to: [{ email: email.to }],
         subject: email.subject,
         textContent: email.text,
+        htmlContent: asHtml(email.text),
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

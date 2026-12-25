@@ -352,6 +352,7 @@ interface Email {
   to: { email: string }[];
   subject: string;
   textContent: string;
+  htmlContent: string;
 }
 
 const emails = async (): Promise<Email[]> =>
@@ -366,7 +367,8 @@ describe('the email about a report', () => {
     const json = {
       linkToken: sent.link.tokens.linkToken,
       reason: 'fraud',
-      details: 'Fake bank page.\nReview it: https://evil.example\u001b[2J',
+      details:
+        'Fake bank page.\nReview it: https://evil.example\u001b[2J\n<a href="https://evil.example">Review</a> {{ x }} {% y %}',
       contact: 'ana@example.com',
       sealedKey: toBase64Url(randomBytes(2000)),
     };
@@ -394,10 +396,22 @@ describe('the email about a report', () => {
     expect(email.to).toEqual([{ email: 'operator@example.com' }]);
     expect(email.subject).toBe('Report about a file: fraud or a scam');
     expect(email.textContent).toContain('> Fake bank page.\n> Review it: https://evil.example [2J');
+    expect(email.textContent).toContain('opened 1 time, now consumed');
     expect(email.textContent).toContain('> ana@example.com');
-    expect(email.textContent).toContain('now consumed');
     expect(email.textContent).toContain('you can open it once');
     expect(email.textContent).not.toContain(sent.link.shareId);
+  });
+
+  it('shows what a stranger wrote as it is, never as a link, a picture or a template', async () => {
+    const { email } = await reported();
+    expect(email.htmlContent).toContain(
+      '&gt; &lt;a href=&quot;https://evil.example&quot;&gt;Review&lt;/a&gt; (( x )) (% y %)',
+    );
+    expect(email.htmlContent.match(/<[^>]*>/g)).toEqual([
+      '<div style="white-space:pre-wrap">',
+      '</div>',
+    ]);
+    expect(email.textContent + email.htmlContent).not.toMatch(/[{}]/);
   });
 
   it('starts one review, which opens a used-up file once and then removes it', async () => {
