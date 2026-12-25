@@ -38,6 +38,17 @@ The site and the API are one deployment, so they cannot be different versions of
 
 One row lock decides each opening, so 50 people pressing at once on a one-time link give one success.
 
+## Confirming an email address
+
+1. Supabase Auth emails a code. Its template adds a button when the request named a page of ours to go back to.
+   The button holds the address and the code after the `#`, so they reach no server log of ours. Our mail
+   service passes clicks through its own redirect, as it does with every link.
+2. The code or the button starts a session of 15 minutes that can only make or recover an account.
+3. The browser remembers the address, the name and the step for a day. After a reload it asks the server
+   whether that session still counts, and otherwise asks for a new code.
+4. Only the browser that asked for the code uses the button at once. Everywhere else a person has to press
+   again, because mail scanners open links, and because a stranger's sign-up could hide behind one.
+
 ## Signing in
 
 1. The browser turns the password into a login value, which Supabase Auth checks. With an authenticator app

@@ -225,6 +225,7 @@ export const LEGAL: readonly LegalDocument[] = [
           [
             '__Host-session, a cookie. It keeps you signed in, and is set when you confirm your email address or sign in. It lasts 15 minutes while you sign up. After that it ends when you sign out or do nothing for 15 minutes, and after 14 days at the latest.',
             'signed-in, in browser storage. It remembers that you may have a sign-in cookie, so the page knows whether to ask. It stays until you sign out.',
+            'confirming, in browser storage. While you sign up or recover an account it keeps your email address, how far you got, and the name and country you typed, so that you can go on after closing the page. Never your password. It is deleted when you are done, and no longer used after a day.',
             'last-active, in browser storage. It is the time you last did something while signed in, so that all your tabs can sign you out together after 15 minutes.',
             'reloaded-at, in browser storage. It is set only when a part of the site did not load, so that the page tries again once and not over and over. It ends with the tab.',
             'theme, in browser storage. It remembers light or dark colours, and is set only when you press that button.',

@@ -5,6 +5,7 @@ import { markActive } from '@/lib/activity';
 import { api } from '@/lib/api';
 import type { OpenAccount } from './account-actions';
 import { AccountContext, type AccountState, type Ended } from './account-context';
+import { forgetConfirming, missedKey } from './confirming';
 import type { Profile } from './profile';
 
 // The session cookie is invisible to scripts on purpose. This only remembers that there may be
@@ -144,6 +145,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         visit.current++;
         markActive();
         writeHint(true);
+        if (!missedKey(email)) forgetConfirming();
         setKnown({ status: 'in', email, account, ended: null });
         void refresh();
       },

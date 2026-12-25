@@ -9,6 +9,7 @@ import { PasswordField, TextField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
 import { signIn } from '@/features/account/account-actions';
 import { useAccount } from '@/features/account/account-context';
+import { missedKey } from '@/features/account/confirming';
 import { isCode, SecondFactorField } from '@/features/account/proof';
 import { allFine, useField } from '@/hooks/use-field';
 import { useTask } from '@/hooks/use-task';
@@ -26,13 +27,16 @@ const ENDED = {
 } as const;
 
 export function SignInPage() {
-  const { status, ended } = useAccount();
+  const { status, email, ended } = useAccount();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? '/account';
+  const from = (location.state as { from?: string } | null)?.from;
   /** Right so far, but this account also wants a code. */
   const [entered, setEntered] = useState<Entered | null>(null);
 
-  if (status === 'in') return <Navigate to={from} replace />;
+  if (status === 'in') {
+    // Whoever closed the page before saving the recovery key needs a new one before anything else.
+    return <Navigate to={missedKey(email) ? '/account/settings' : (from ?? '/account')} replace />;
+  }
 
   return (
     <>

@@ -9,6 +9,7 @@ import {
   changePasswordRequest,
   changeRecoveryKeyRequest,
   confirmAuthenticatorRequest,
+  type confirmedResponse,
   createAccountRequest,
   deleteAccountRequest,
   listSharesResponse,
@@ -281,11 +282,14 @@ async function moveAccount(
 
 export const accounts = new Hono<AppEnv>()
   .post('/code', async (c) => {
-    const { email } = await readJson(c.req.raw, sendCodeRequest);
+    const { email, page } = await readJson(c.req.raw, sendCodeRequest);
     const { sql } = services(c.get('config'));
     await limit(sql, await senderHash(c.req.raw, c.get('config').HASH_KEY), 'code.network');
     await limit(sql, await emailHash(c, email), 'code.address');
-    await evenly(EVEN_EMAIL_MS, identity(c).sendCode(email));
+    await evenly(
+      EVEN_EMAIL_MS,
+      identity(c).sendCode(email, page ? `${c.get('config').APP_ORIGIN}/${page}` : null),
+    );
     return c.body(null, 204);
   })
 
@@ -298,6 +302,18 @@ export const accounts = new Hono<AppEnv>()
     const session = await startSession(c, sql, userId, 'verified');
     const reply = { hasAccount: await hasAccount(sql, session) };
     return c.json<z.infer<typeof verifyCodeResponse>>(reply);
+  })
+
+  /** Lets someone go on after a reload or in another tab, for as long as the confirmation lasts. */
+  .get('/code', async (c) => {
+    const session = await requireSession(c);
+    const { sql } = services(c.get('config'));
+    const userId = await sessionUser(sql, session, 'verified');
+    const [{ email }, found] = await Promise.all([
+      identity(c).find(userId),
+      hasAccount(sql, session),
+    ]);
+    return c.json<z.infer<typeof confirmedResponse>>({ email, hasAccount: found });
   })
 
   .post('/', async (c) => {

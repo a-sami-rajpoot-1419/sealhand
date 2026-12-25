@@ -12,7 +12,7 @@ import { useAccount } from './account-context';
 import { COUNTRIES } from './countries';
 import { NAME_MAX, type Profile, sealProfile } from './profile';
 
-export function useProfileFields(start?: Profile) {
+export function useProfileFields(start?: Partial<Profile>) {
   const first = useField(needed('Enter your first name.'), { initial: start?.first ?? '' });
   const last = useField(needed('Enter your last name.'), { initial: start?.last ?? '' });
   const [country, setCountry] = useState(start?.country ?? '');

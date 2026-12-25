@@ -65,7 +65,7 @@ testWithRoutes('a lost answer while signing up does not lose the account', async
   await create.click();
   await expect(page.getByRole('alert')).toContainText('already exists from your first try');
   await signIn(page, email, PASSWORD);
-  await expect(page.getByRole('heading', { name: 'Hello, Ana.' })).toBeVisible();
+  await expect(page.getByText('You never saved your first recovery key')).toBeVisible();
 });
 
 test('a forgotten password is recovered with the key', async ({ page, other }) => {

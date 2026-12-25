@@ -64,9 +64,9 @@ email_sent = 1000
 token_verifications = 1000
 
 [auth.email.template.magic_link]
-subject = "Your Sealhand code"
+subject = "Your Sealhand code: {{ .Token }}"
 content_path = "./supabase/templates/code.html"
 
 [auth.email.template.confirmation]
-subject = "Your Sealhand code"
+subject = "Your Sealhand code: {{ .Token }}"
 content_path = "./supabase/templates/code.html"

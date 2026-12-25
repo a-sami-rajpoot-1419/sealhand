@@ -14,9 +14,16 @@ const passwordSettings = z.object({
 export type PasswordSettings = z.infer<typeof passwordSettings>;
 
 /** Asks for an emailed code. The reply is the same whether or not the address has an account. */
-export const sendCodeRequest = z.strictObject({ email });
+export const sendCodeRequest = z.strictObject({
+  email,
+  /** The page that the button in the email opens. Without one, the email has only the code. */
+  page: z.enum(['sign-up', 'recover']).optional(),
+});
+export type CodePage = z.infer<typeof sendCodeRequest>['page'];
 export const verifyCodeRequest = z.strictObject({ email, code });
 export const verifyCodeResponse = z.object({ hasAccount: z.boolean() });
+/** The address that this browser confirmed, for going on after a reload or in another tab. */
+export const confirmedResponse = z.object({ email: z.string(), hasAccount: z.boolean() });
 
 /** The new password's login value, its settings and the vault key sealed by it. */
 export const newPassword = z.strictObject({

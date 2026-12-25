@@ -7,6 +7,8 @@ import {
   type ReviewAction,
   reviewResponse,
   AppError,
+  type CodePage,
+  confirmedResponse,
   type CreateAccountRequest,
   type CreateInboxItemRequest,
   createShareResponse,
@@ -205,9 +207,12 @@ export const api = {
     await send(`/shares/${id}/report`, { method: 'POST', json, retry: true });
   },
 
-  async sendCode(email: string) {
-    await send('/account/code', { method: 'POST', json: { email } });
+  async sendCode(email: string, page?: CodePage) {
+    await send('/account/code', { method: 'POST', json: { email, ...(page && { page }) } });
   },
+  /** Refused when nothing was confirmed here, or too long ago. */
+  confirmed: (signal?: AbortSignal) =>
+    read(confirmedResponse, '/account/code', { signal, retry: true }),
   verifyCode: (email: string, code: string) =>
     read(verifyCodeResponse, '/account/code/verify', { method: 'POST', json: { email, code } }),
 
