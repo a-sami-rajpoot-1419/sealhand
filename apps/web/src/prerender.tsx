@@ -9,6 +9,7 @@ import { LEGAL_VERSIONS } from '@sealhand/shared';
 import { App } from './app';
 import { routes } from './routes';
 
+export { llms, llmsFull, sitemap } from '@/content/search-files';
 export { SITE, OPERATOR };
 
 export const PAGES: Record<string, PageInfo> = {

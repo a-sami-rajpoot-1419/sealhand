@@ -73,11 +73,27 @@ test.describe('files served', () => {
     }
   });
 
+  test('assistants get the same texts, and only the home page proves the owner', async ({
+    request,
+  }) => {
+    for (const path of ['/llms.txt', '/llms-full.txt']) {
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()['content-type'], path).toBe('text/plain; charset=utf-8');
+      expect(response.headers()['x-robots-tag'], path).toBe('noindex');
+      expect(await response.text(), path).toMatch(/^# Sealhand\n/);
+    }
+    const proof = 'name="google-site-verification"';
+    expect(await (await request.get('/')).text()).toContain(proof);
+    expect(await (await request.get('/help')).text()).not.toContain(proof);
+  });
+
   test('icons, the shared picture and the contact for researchers exist', async ({ request }) => {
     for (const [path, type] of [
       ['/icon.svg', 'image/svg+xml'],
       ['/apple-touch-icon.png', 'image/png'],
       ['/social.png', 'image/png'],
+      ['/favicon.ico', 'image/'],
       ['/robots.txt', 'text/plain'],
       ['/.well-known/security.txt', 'text/plain'],
     ] as const) {

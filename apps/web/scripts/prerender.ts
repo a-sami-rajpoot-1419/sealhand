@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
 const built = join(root, 'node_modules/.prerender');
-const { PAGES, SITE, OPERATOR, render, structuredData } = (await import(
+const { PAGES, SITE, OPERATOR, llms, llmsFull, render, sitemap, structuredData } = (await import(
   pathToFileURL(join(built, 'prerender.js')).href
 )) as typeof import('../src/prerender.tsx');
 
@@ -58,7 +58,11 @@ async function finished(path: string): Promise<string> {
   const data = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
   // "<" could end the script element early.
   const script = `<script type="application/ld+json">${data.replaceAll('<', '\\u003c')}</script>`;
-  return page(head + (graph.length > 0 ? script : ''), body);
+  const owner =
+    path === '/'
+      ? `<meta name="google-site-verification" content="${SITE.googleVerification}">`
+      : '';
+  return page(head + owner + (graph.length > 0 ? script : ''), body);
 }
 
 for (const path of Object.keys(PAGES)) {
@@ -68,15 +72,9 @@ await save('404.html', await finished('/no-such-page'));
 // For pages that belong to one person or one link. public/_redirects says which.
 await save('app.html', page('<meta name="robots" content="noindex">', ''));
 
-const indexed = Object.entries(PAGES).filter(([, info]) => info.indexed !== false);
-await save(
-  'sitemap.xml',
-  `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${indexed.map(([path]) => `  <url><loc>${SITE.origin}${path}</loc></url>`).join('\n')}
-</urlset>
-`,
-);
+await save('sitemap.xml', sitemap(PAGES));
+await save('llms.txt', llms(PAGES));
+await save('llms-full.txt', llmsFull(PAGES));
 await save('robots.txt', `User-agent: *\nDisallow: /api/\n\nSitemap: ${SITE.origin}/sitemap.xml\n`);
 await save(
   '.well-known/security.txt',

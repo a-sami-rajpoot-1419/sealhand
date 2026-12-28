@@ -23,11 +23,15 @@ A new help article or legal document appears in the lists, the sitemap and the t
 
 ## Being found by search engines
 
-The build writes titles, descriptions, structured data and `sitemap.xml`. No search engine lists a new site by
-itself quickly, so its owner has to ask:
+The build writes titles, descriptions, structured data, `sitemap.xml`, `robots.txt`, `security.txt`, and
+`llms.txt` and `llms-full.txt` for AI assistants. All of it comes from the texts of the site, so it changes
+with them. `pnpm live:smoke` checks these files on the live site, and `watch.yml` runs it every hour.
+
+No search engine lists a new site by itself quickly, so its owner has to ask:
 
 1. Open Google Search Console, add a property of the type **URL prefix** with the address of the site.
-2. Choose the **HTML tag** check. Put the tag in the `<head>` of `apps/web/index.html` and publish.
+2. Choose the **HTML tag** check. Put its `content` in `googleVerification` in `apps/web/src/content/site.ts`
+   and publish. Leave it there afterwards, or Google forgets who owns the site.
 3. Press **Verify**, then hand in `sitemap.xml` under **Sitemaps**.
 4. Bing Webmaster Tools can take all of this over from Google.
 
