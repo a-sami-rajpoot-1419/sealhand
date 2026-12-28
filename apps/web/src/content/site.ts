@@ -5,6 +5,8 @@
 export const SITE = {
   origin: 'https://sealhand.abdulsamibinanwar.workers.dev',
   source: 'https://github.com/a-sami-rajpoot-1419/sealhand',
+  /** Google's proof that the operator owns the site. Public, and must stay for as long as it is used. */
+  googleVerification: 'O1s8FxpHoBTu-6OrTVII57MXvMSsV9fdOcjnWwu6UHY',
   /** When people should stop trusting security.txt. Renew it before then. */
   securityContactExpires: '2027-12-01T00:00:00Z',
 } as const;

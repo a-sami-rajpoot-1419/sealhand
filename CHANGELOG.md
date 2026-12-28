@@ -17,5 +17,6 @@ The live site always runs the latest `main`. No numbered version has been publis
   each report, and a link in it that starts one review
 - Public pages that open without a connection once they were visited
 - Help and legal pages, with a record of accepted versions
+- A sitemap, `llms.txt` and other files for search engines and AI assistants, written from the site's own texts
 - Encrypted backups of the database
 - Benchmarks that anyone can repeat

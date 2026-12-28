@@ -15,9 +15,33 @@ const header =
   (r) =>
     r.headers.get(name)?.includes(part) === true;
 
+const DAY = 24 * 60 * 60 * 1000;
+/** A missing file is answered with a page, so the content has to be looked at. */
+const text =
+  (...parts: string[]): Check =>
+  async (r) => {
+    const body = await r.text();
+    return r.ok && parts.every((part) => body.includes(part));
+  };
+
 const CHECKS: [name: string, path: string, init: RequestInit, check: Check][] = [
   ['the home page', '/', {}, async (r) => r.ok && (await r.text()).includes('Sealhand')],
   ['the content policy', '/', {}, header('content-security-policy', "default-src 'none'")],
+  ['the proof for Google', '/', {}, text(SITE.googleVerification)],
+  ['robots.txt', '/robots.txt', {}, text(`Sitemap: ${SITE.origin}/sitemap.xml`)],
+  ['the sitemap', '/sitemap.xml', {}, text(`<loc>${SITE.origin}/</loc>`)],
+  ['llms.txt', '/llms.txt', {}, text('# Sealhand', `${SITE.origin}/help/`)],
+  ['llms-full.txt', '/llms-full.txt', {}, text('# Sealhand', `${SITE.origin}/legal/privacy`)],
+  // An expired one tells researchers not to use it. This warns a month before.
+  [
+    'security.txt',
+    '/.well-known/security.txt',
+    {},
+    async (r) => {
+      const expires = /^Expires: (.+)$/m.exec(await r.text())?.[1] ?? '';
+      return r.ok && Date.parse(expires) - Date.now() > 30 * DAY;
+    },
+  ],
   ['the API', '/api/health', {}, (r) => r.ok],
   // The public log is read from the database, so this fails when the database cannot be reached.
   [

@@ -31,3 +31,12 @@
 
 /review
   X-Robots-Tag: noindex
+
+# For assistants. In search results, people should get the page itself.
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
