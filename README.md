@@ -61,6 +61,7 @@ pnpm test:db      # permissions, quotas and races on a temporary Postgres
 pnpm test:stack   # whole journeys on the local stack
 pnpm test:load    # the local stack under pressure, about 40 seconds
 pnpm test:e2e     # real browsers against the built site. First: pnpm --filter @sealhand/e2e exec playwright install
+pnpm test:extension # the browser extension, in Chromium and in the installed Firefox
 pnpm test:audit   # speed, accessibility and search scores of the public pages, at least 95 each
 ```
 

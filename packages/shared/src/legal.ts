@@ -7,7 +7,7 @@ import { z } from './zod-config.ts';
 export const LEGAL_VERSIONS = {
   terms: '2026-12-25',
   'acceptable-use': '2026-12-25',
-  privacy: '2026-12-26',
+  privacy: '2026-12-29',
   cookies: '2026-12-27',
   takedown: '2026-12-26',
   subprocessors: '2026-12-26',

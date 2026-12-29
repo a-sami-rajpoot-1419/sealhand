@@ -57,6 +57,13 @@ One row lock decides each opening, so 50 people pressing at once on a one-time l
    out all tabs and shows the sign-in page. The database refuses the session after 17 minutes by itself.
 3. Changing the email, password, recovery key or authenticator needs the password again, and the code.
 
+## The browser extension
+
+`apps/extension` is the site's own code for sending, opening and locking, in a package that a store checks and
+that does not change between updates. Its build swaps two files of the site: `lib/platform.ts` (address of the
+API, no cookies) and `components/page-link.tsx` (links open the website). It can only reach `/api/shares`.
+[extension.md](extension.md) has the details.
+
 ## When the network fails
 
 A service worker keeps the last version of the public pages, so the site opens without a connection. It never
@@ -88,6 +95,7 @@ the page is reloaded once.
 | Path              | What it holds                                                  |
 | ----------------- | -------------------------------------------------------------- |
 | `apps/web`        | Interface, public texts and the step that writes pages as HTML |
+| `apps/extension`  | Browser extension, built from the same source as the site      |
 | `apps/api`        | Worker: routes, limits, and access to database and storage     |
 | `packages/crypto` | Everything cryptographic, with no interface or network code    |
 | `packages/shared` | Error codes, limits and the shape of every request             |

@@ -3,13 +3,14 @@ import { formatLink, randomBytes, toBase64Url } from '@sealhand/crypto';
 import type { OpenAccount } from '@/features/account/account-actions';
 import { sealLabel } from '@/features/account/label';
 import { safeFileName } from '@/lib/file-name';
+import { siteOrigin } from '@/lib/platform';
 import type { SealedShare } from '@/workers/operations';
 import type { SendOptions } from './use-send';
 
 export const newManageToken = (): string => toBase64Url(randomBytes(32));
 
 export const linkTo = (sealed: SealedShare): string =>
-  formatLink(window.location.origin, sealed.id, sealed.secret);
+  formatLink(siteOrigin(), sealed.id, sealed.secret);
 
 export async function shareRequest(
   sealed: SealedShare & { words?: string[] },

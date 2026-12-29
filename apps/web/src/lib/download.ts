@@ -1,3 +1,5 @@
+import { CAN_STREAM_TO_DISK } from '@/lib/platform';
+
 /** Saves a finished file. Always as plain bytes, so a browser never opens it as a page of ours. */
 export function saveBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
@@ -82,7 +84,7 @@ export async function streamedDownload(
   name: string,
   onLost: () => void,
 ): Promise<StreamedDownload | null> {
-  if (!('serviceWorker' in navigator)) return null;
+  if (!CAN_STREAM_TO_DISK || !('serviceWorker' in navigator)) return null;
   try {
     await navigator.serviceWorker.register('/download-worker.js');
     const { active } = await within(navigator.serviceWorker.ready, WORKER_WAIT_MS);

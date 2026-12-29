@@ -1,5 +1,6 @@
 pnpm-lock.yaml
 dist
+dist-test
 .wrangler
 worker-configuration.d.ts
 bench/results/published.json

@@ -1,12 +1,12 @@
 import type { ShareState } from '@sealhand/shared';
 import { Clock, Eye, EyeOff, Hash, Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { ConfirmationWords } from '@/components/confirmation-words';
 import { CopyField } from '@/components/copy-field';
 import { Facts } from '@/components/facts';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
+import { PageLink } from '@/components/page-link';
 import { Seal } from '@/components/seal';
 import { SideNotes } from '@/components/side-notes';
 import { StatusChip } from '@/components/status-chip';
@@ -202,16 +202,16 @@ function Ended({ sent, state, byHand, onAgain }: EndedProps) {
       {state === 'consumed' && sent.receipts && (
         <p className="mt-2 text-muted-foreground">
           The signed receipt is in{' '}
-          <Link to="/account/sent" className="text-foreground underline underline-offset-4">
+          <PageLink to="/account/sent" className="text-foreground underline underline-offset-4">
             your sent files
-          </Link>
+          </PageLink>
           .
         </p>
       )}
       {state === 'removed' && (
-        <Link to="/legal/takedown" className="mt-2 underline underline-offset-4">
+        <PageLink to="/legal/takedown" className="mt-2 underline underline-offset-4">
           Reports and takedowns
-        </Link>
+        </PageLink>
       )}
       {/* The call usually comes after the details were opened. */}
       {state === 'consumed' && sent.words && (

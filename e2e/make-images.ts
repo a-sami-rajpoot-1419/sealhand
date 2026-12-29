@@ -1,4 +1,4 @@
-/** Draws the site's icon and the picture shown when a link is shared. Run after changing either. */
+/** Draws the icons and the picture shown when a link is shared. Run after changing either. */
 import { readFile, writeFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import { LOGO } from '../apps/web/src/lib/logo.ts';
@@ -27,6 +27,12 @@ await page.setContent(
   `<body style="margin:0;background:#ffc53a;display:grid;place-items:center;height:180px"><div style="width:120px">${logo}</div>`,
 );
 await page.screenshot({ path: publicFile('apple-touch-icon.png') });
+for (const size of [16, 32, 48, 128]) {
+  await page.setViewportSize({ width: size, height: size });
+  await page.setContent(`<style>body{margin:0}svg{display:block}</style>${icon}`);
+  const path = new URL(`../apps/extension/public/icon-${size}.png`, import.meta.url).pathname;
+  await page.screenshot({ path, omitBackground: true });
+}
 await page.setViewportSize({ width: 1200, height: 630 });
 await page.setContent(`<style>@font-face{font-family:I;src:url(data:font/woff2;base64,${fontData});font-weight:400 700;font-stretch:75% 100%}</style>
 <body style="margin:0;background:#ffc53a;color:#18204a;font-family:I;position:relative;width:1200px;height:630px;overflow:hidden">${tint}

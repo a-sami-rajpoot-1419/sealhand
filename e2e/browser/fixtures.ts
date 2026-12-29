@@ -1,5 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { type Download, expect, type Locator, type Page, test as base } from '@playwright/test';
+import {
+  type BrowserContext,
+  type Download,
+  expect,
+  type Locator,
+  type Page,
+  test as base,
+} from '@playwright/test';
 import { emailedCode, newEmail } from '../stack/mail.ts';
 
 export const PASSWORD = 'copper lantern orbit';
@@ -97,6 +104,16 @@ export async function chooseFile(
   // Playwright would also put a file into a disabled input, which a person cannot.
   await expect(input).toBeEnabled();
   await input.setInputFiles(file);
+}
+
+/** Changes one bit near the end of every part of a file on its way here. */
+export async function damageParts(context: BrowserContext): Promise<void> {
+  await context.route('**/parts/*', async (route) => {
+    const response = await route.fetch();
+    const body = await response.body();
+    body[body.length - 20] = (body[body.length - 20] ?? 0) ^ 1;
+    await route.fulfill({ response, body });
+  });
 }
 
 /** Sends a file from the home page and returns its link. */

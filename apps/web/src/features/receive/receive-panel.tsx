@@ -1,8 +1,8 @@
 import type { PeekShareResponse } from '@sealhand/shared';
 import type { ReactNode, SubmitEvent } from 'react';
-import { Link } from 'react-router';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
+import { PageLink } from '@/components/page-link';
 import { Seal } from '@/components/seal';
 import { PasswordField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
@@ -202,7 +202,7 @@ function Message({ title, children, action }: MessageProps) {
       <div className="mt-6">
         {action ?? (
           <Button asChild variant="secondary">
-            <Link to="/">Send a file yourself</Link>
+            <PageLink to="/">Send a file yourself</PageLink>
           </Button>
         )}
       </div>

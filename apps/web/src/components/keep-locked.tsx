@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { PageLink } from '@/components/page-link';
 import { Button } from '@/components/ui/button';
 import { saveBlob } from '@/lib/download';
 
@@ -16,9 +16,9 @@ export function KeepLocked({ name, copy }: KeepLockedProps) {
       </summary>
       <p className="mt-3 text-muted-foreground">
         Save both files. The free age tool opens the locked file with the key.{' '}
-        <Link to="/without-sealhand" className="text-foreground underline">
+        <PageLink to="/without-sealhand" className="text-foreground underline">
           See how
-        </Link>
+        </PageLink>
         .
       </p>
       <p className="mt-2 text-muted-foreground">

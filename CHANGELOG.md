@@ -13,6 +13,7 @@ The live site always runs the latest `main`. No numbered version has been publis
 - Signing out after 15 minutes without activity, in every tab
 - Inbox links with a history, sending straight to an inbox, signed receipts in a public log, and payment details confirmed with six words
 - Locking files on your own device, and opening everything with the age tool
+- A browser extension for Firefox, Edge and other Chromium browsers, with sending, opening and locking (not in a store yet)
 - Reporting harmful files, with the choice to let a person check the file, an email about
   each report, and a link in it that starts one review
 - Public pages that open without a connection once they were visited

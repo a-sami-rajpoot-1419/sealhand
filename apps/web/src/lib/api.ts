@@ -38,6 +38,7 @@ import {
   pendingLegalResponse,
 } from '@sealhand/shared';
 import type { z } from 'zod';
+import { API, API_CREDENTIALS, API_HEADERS } from '@/lib/platform';
 
 const MAX_ATTEMPTS = 4;
 const BASE_DELAY_MS = 500;
@@ -92,7 +93,7 @@ const isTemporary = (error: AppError): boolean =>
   error.code === 'unavailable' || error.code === 'rate_limited';
 
 async function send(path: string, options: RequestOptions): Promise<Response> {
-  const headers = new Headers();
+  const headers = new Headers(API_HEADERS);
   if (options.token) headers.set('authorization', `Bearer ${options.token}`);
   if (options.json !== undefined) headers.set('content-type', 'application/json');
   const body = options.json === undefined ? options.body : JSON.stringify(options.json);
@@ -101,7 +102,8 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     let error: AppError;
     try {
-      const response = await fetch(`/api${path}`, {
+      const response = await fetch(API + path, {
+        credentials: API_CREDENTIALS,
         method: options.method ?? 'GET',
         headers,
         body: body ?? null,

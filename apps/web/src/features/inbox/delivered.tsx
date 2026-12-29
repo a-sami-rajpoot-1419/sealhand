@@ -1,8 +1,8 @@
 import { Clock, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { FocusHeading } from '@/components/focus-heading';
 import { FormError } from '@/components/form-error';
+import { PageLink } from '@/components/page-link';
 import { SideNotes } from '@/components/side-notes';
 import { Facts } from '@/components/facts';
 import { StatusChip } from '@/components/status-chip';
@@ -96,9 +96,9 @@ export function Delivered({ delivery, onAgain }: { delivery: Delivery; onAgain: 
           delivery.remembered ? (
             <>
               You can follow it, or take it back, from{' '}
-              <Link to="/account/sent" className="underline underline-offset-4">
+              <PageLink to="/account/sent" className="underline underline-offset-4">
                 your sent files
-              </Link>
+              </PageLink>
               .
             </>
           ) : (
