@@ -1,5 +1,5 @@
-import { AppError, LIMITS } from '@sealhand/shared';
-import type { MiddlewareHandler } from 'hono';
+import { AppError, EXTENSION_HEADER, EXTENSION_VERSION, LIMITS } from '@sealhand/shared';
+import type { Context, MiddlewareHandler } from 'hono';
 import type { z } from 'zod';
 import type { AppEnv } from './app.ts';
 import { call, type Sql } from './db.ts';
@@ -7,9 +7,24 @@ import { keyedHash } from './hash.ts';
 
 const SAFE = new Set(['GET', 'HEAD']);
 
+/**
+ * The browser extension has another origin than the site, and in Firefox a different one on every
+ * computer. Its header is no proof of who is calling. It only shows that no other website is, because
+ * a browser asks the API before a website may send it, and the API never agrees. So the header opens
+ * what needs no account, and a request that brings any cookie is refused.
+ */
+function fromExtension(c: Context<AppEnv>): boolean {
+  const version = c.req.header(EXTENSION_HEADER);
+  const forFiles = c.req.path === '/api/shares' || c.req.path.startsWith('/api/shares/');
+  if (version === undefined || !forFiles || c.req.header('cookie') !== undefined) return false;
+  if (version !== EXTENSION_VERSION) throw new AppError('outdated');
+  return true;
+}
+
 /** Browsers always send Origin on cross-site writes, so other sites cannot act for a user. */
 export const sameOrigin: MiddlewareHandler<AppEnv> = async (c, next) => {
-  if (!SAFE.has(c.req.method) && c.req.header('origin') !== c.get('config').APP_ORIGIN) {
+  const ours = c.req.header('origin') === c.get('config').APP_ORIGIN;
+  if (!SAFE.has(c.req.method) && !ours && !fromExtension(c)) {
     throw new AppError('forbidden');
   }
   await next();

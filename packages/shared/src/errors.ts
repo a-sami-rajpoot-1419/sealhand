@@ -6,6 +6,10 @@ import { z } from './zod-config.ts';
  */
 export const ERRORS = {
   bad_request: { status: 400, message: 'Something in that request was not valid.' },
+  outdated: {
+    status: 400,
+    message: 'This version of the extension is too old. Update it in your browser, then try again.',
+  },
   unauthenticated: { status: 401, message: 'Please sign in to continue.' },
   invalid_credentials: { status: 401, message: 'That email or password is not right.' },
   invalid_code: { status: 401, message: 'That code is wrong or has expired.' },
