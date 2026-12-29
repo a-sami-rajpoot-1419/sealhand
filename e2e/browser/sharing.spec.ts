@@ -1,6 +1,7 @@
 import {
   chooseFile,
   contentOf,
+  damageParts,
   expect,
   nameOf,
   sendFile,
@@ -242,4 +243,15 @@ test('a new password is hidden, checked while typing, and can be suggested', asy
   await expect(rule('Not a common or repeated password')).toContainText('done');
   await page.getByRole('button', { name: 'Hide password' }).click();
   await expect(password).toHaveAttribute('type', 'password');
+});
+
+testWithRoutes('a file that arrives damaged is not kept', async ({ page, other }) => {
+  const link = await sendFile(page, textFile('photo.txt', 'pixels'.repeat(1000)));
+  await other.goto(link);
+  await damageParts(other.context());
+  let downloads = 0;
+  other.on('download', () => downloads++);
+  await other.getByRole('button', OPEN).click();
+  await expect(other.getByRole('alert')).toContainText('damaged or was changed');
+  expect(downloads).toBe(0);
 });

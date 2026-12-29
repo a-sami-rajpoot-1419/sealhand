@@ -48,8 +48,30 @@ const counted = (source: Blob): ByteStream =>
     post({ kind: 'progress', bytes });
   });
 
-const toBlob = (stream: ByteStream): Promise<Blob> =>
-  new Response(stream as ReadableStream<Uint8Array<ArrayBuffer>>).blob();
+/**
+ * Chromium and Firefox hide why a stream failed, and a damaged file would not be named as such. So a
+ * failure ends the stream early here, and is thrown afterwards instead of returning what there was.
+ */
+async function toBlob(stream: ByteStream): Promise<Blob> {
+  const reader = (stream as ReadableStream<Uint8Array<ArrayBuffer>>).getReader();
+  const failures: unknown[] = [];
+  const watched = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      } catch (error) {
+        failures.push(error);
+        controller.close();
+      }
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+  const blob = await new Response(watched).blob();
+  if (failures.length > 0) throw failures[0];
+  return blob;
+}
 
 /** The person stopped the download in the browser's own list. */
 class Cancelled extends Error {}
