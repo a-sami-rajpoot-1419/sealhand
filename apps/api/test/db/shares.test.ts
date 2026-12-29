@@ -194,6 +194,97 @@ describe('sending and opening', () => {
   });
 });
 
+/**
+ * Installed extensions are updated late or never, so what version 1 sends and reads is written out
+ * here and must keep working. If this test has to change, version 1 must be refused as outdated.
+ */
+describe('version 1 of the browser extension', () => {
+  const headers = {
+    origin: 'moz-extension://3f0c1d6e-5b7a-4c7e-9d59-0a1b2c3d4e5f',
+    'sealhand-extension': '1',
+  };
+
+  it('sends, follows, opens and stops a file', async () => {
+    const link = newLink();
+    const { linkToken, accessToken } = link.tokens;
+    const manageToken = toBase64Url(randomBytes(32));
+    const path = `/shares/${link.shareId}`;
+    const created = await call('POST', '/shares', {
+      headers,
+      json: {
+        id: link.shareId,
+        manageToken,
+        linkToken,
+        accessToken,
+        passwordSalt: toBase64Url(randomBytes(16)),
+        sealedIdentity: toBase64Url(link.sealedIdentity),
+        size: 3,
+        maxOpens: 1,
+        ageSeconds: 3600,
+      },
+    });
+    expect(created.status).toBe(201);
+    expect(await created.json()).toEqual({ expiresAt: expect.any(String) as string });
+
+    const body = new Uint8Array([1, 2, 3]);
+    const put = await call('PUT', `${path}/parts/0`, {
+      headers: { ...headers, 'content-length': '3' },
+      token: manageToken,
+      body,
+    });
+    expect(put.status).toBe(204);
+    const sealedMetadata = toBase64Url(randomBytes(200));
+    const json = { sealedMetadata };
+    const done = await call('POST', `${path}/complete`, { headers, token: manageToken, json });
+    expect(done.status).toBe(204);
+
+    const peek = await call('POST', `${path}/peek`, { headers, json: { linkToken } });
+    expect(await peek.json()).toMatchObject({
+      passwordSalt: expect.any(String) as string,
+      size: 3,
+      expiresAt: expect.any(String) as string,
+      opensLeft: 1,
+      lockedForSeconds: 0,
+      receipt: false,
+    });
+    const opened = await call('POST', `${path}/open`, {
+      headers,
+      json: { linkToken, accessToken },
+    });
+    const reply = await opened.json<{ grantToken: string }>();
+    expect(reply).toMatchObject({
+      grantToken: expect.any(String) as string,
+      sealedIdentity: toBase64Url(link.sealedIdentity),
+      sealedMetadata,
+      size: 3,
+      partCount: 1,
+    });
+    const part = await call('GET', `${path}/parts/0`, { headers, token: reply.grantToken });
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(body);
+
+    const status = await call('GET', `${path}/status`, { headers, token: manageToken });
+    expect(await status.json()).toMatchObject({
+      state: 'consumed',
+      opens: 1,
+      maxOpens: 1,
+      expiresAt: expect.any(String) as string,
+    });
+    const report = { linkToken, reason: 'other' };
+    expect((await call('POST', `${path}/report`, { headers, json: report })).status).toBe(204);
+    expect((await call('DELETE', path, { headers, token: manageToken })).status).toBe(204);
+  });
+
+  it('gets the limits of someone without an account', async () => {
+    const send = (size: number, ageSeconds: number) => {
+      const json = shareBody(newLink(), toBase64Url(randomBytes(32)), size, { ageSeconds });
+      return call('POST', '/shares', { headers, json });
+    };
+    expect((await send(LIMITS.anonymous.fileBytes + 2 * LIMITS.partBytes, 3600)).status).toBe(413);
+    expect((await send(10, LIMITS.anonymous.maxAgeSeconds + 1)).ok).toBe(false);
+    expect((await send(10, LIMITS.anonymous.maxAgeSeconds)).status).toBe(201);
+  });
+});
+
 describe('protection', () => {
   it('refuses writes from other sites', async () => {
     for (const origin of ['https://evil.test', 'null', '']) {

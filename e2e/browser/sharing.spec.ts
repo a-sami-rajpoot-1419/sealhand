@@ -14,6 +14,13 @@ const OPEN = { name: 'Open it' };
 test('a file with a password reaches the other person once', async ({ page, other }) => {
   const text = 'Tax return, final.\n'.repeat(5000);
   const link = await sendFile(page, textFile('Tax return 2026 ✓.txt', text), 'plum kettle');
+  const seal = { name: 'The seal for this file' };
+  const shape = (p: typeof page) =>
+    p
+      .getByRole('img', seal)
+      .evaluate((svg) => [...svg.querySelectorAll('path')].map((path) => path.getAttribute('d')));
+  // Read now, because the sender's page shows no seal any more once the link is used up.
+  const sent = await shape(page);
 
   await other.goto(link);
   await expect(other.getByRole('heading', { name: 'Something sealed is waiting' })).toBeVisible();
@@ -36,12 +43,7 @@ test('a file with a password reaches the other person once', async ({ page, othe
   expect((await contentOf(download)).toString()).toBe(text);
   await expect(other.getByRole('heading', { name: 'Opened and saved' })).toBeFocused();
 
-  const seal = { name: 'The seal for this file' };
-  const shape = (p: typeof page) =>
-    p
-      .getByRole('img', seal)
-      .evaluate((svg) => [...svg.querySelectorAll('path')].map((path) => path.getAttribute('d')));
-  expect(await shape(other)).toEqual(await shape(page));
+  expect(await shape(other)).toEqual(sent);
 
   await other.reload();
   await expect(other.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();

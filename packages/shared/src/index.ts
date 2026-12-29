@@ -1,5 +1,6 @@
 export * from './accounts.ts';
 export * from './errors.ts';
+export * from './extension.ts';
 export * from './fields.ts';
 export * from './inbox.ts';
 export * from './legal.ts';

@@ -37,7 +37,8 @@ listed under [Accepted](#accepted).
 - **Reaching someone else's data:** account functions start from the session, never from a user id in the
   request.
 - **Requests forged by another site:** writes need our own `Origin`, cookies are `SameSite=Strict` and
-  invisible to scripts.
+  invisible to scripts. The browser extension may write to file links only, with a header that websites
+  cannot send, and never with a cookie.
 - **Script in names and messages:** shown as text only. Lint refuses raw HTML.
 - **Damaged or hostile files:** 100 random single-byte changes were all caught, and a file that demands
   endless password hashing is refused at once.

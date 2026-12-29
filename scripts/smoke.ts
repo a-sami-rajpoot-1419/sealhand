@@ -4,6 +4,7 @@
  */
 import { setTimeout as sleep } from 'node:timers/promises';
 import { SITE } from '../apps/web/src/content/site.ts';
+import { EXTENSION_HEADER, EXTENSION_VERSION } from '../packages/shared/src/extension.ts';
 
 const site = process.argv[2] ?? SITE.origin;
 /** A new version takes a moment to reach every place, and a phone line can drop a request. */
@@ -14,6 +15,11 @@ const header =
   (name: string, part: string): Check =>
   (r) =>
     r.headers.get(name)?.includes(part) === true;
+
+const extension = {
+  origin: 'chrome-extension://smoke-test',
+  [EXTENSION_HEADER]: EXTENSION_VERSION,
+};
 
 const DAY = 24 * 60 * 60 * 1000;
 /** A missing file is answered with a page, so the content has to be looked at. */
@@ -56,6 +62,19 @@ const CHECKS: [name: string, path: string, init: RequestInit, check: Check][] = 
     'refusing other sites',
     '/api/account/sign-out',
     { method: 'POST', headers: { origin: 'https://example.com' } },
+    (r) => r.status === 403,
+  ],
+  // Refused for being empty, and not for coming from the extension.
+  [
+    'the extension reaching files',
+    '/api/shares',
+    { method: 'POST', headers: extension },
+    async (r) => r.status === 400 && (await r.text()).includes('"bad_request"'),
+  ],
+  [
+    'the extension kept from accounts',
+    '/api/account/sign-out',
+    { method: 'POST', headers: extension },
     (r) => r.status === 403,
   ],
 ];

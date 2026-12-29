@@ -1,11 +1,12 @@
 # API
 
-For the site itself. It may change without notice and is not offered to other programs yet. The exact
-shape of every request and answer is in `packages/shared/src`.
+For the site and its browser extension. It may change without notice and is not offered to other programs
+yet. The exact shape of every request and answer is in `packages/shared/src`.
 
 ## Rules for every request
 
-- Same address as the site. Every request that changes something needs an `Origin` header with it.
+- Same address as the site. Every request that changes something needs an `Origin` header with it. The only
+  exception is the browser extension, described below.
 - JSON bodies up to 64 KiB, and file parts of up to 5 MiB. Binary values are base64url without padding.
 - Accounts use a cookie that scripts cannot read. Links use a token in `Authorization: Bearer`.
 - Errors look like this, and `Retry-After` says when to try again:
@@ -16,6 +17,15 @@ shape of every request and answer is in `packages/shared/src`.
 
 All codes are in `packages/shared/src/errors.ts`. Limits per network and hour are in
 `apps/api/src/guard.ts`.
+
+## Requests from the browser extension
+
+The header `Sealhand-Extension: 1` replaces the `Origin` rule, for the requests under "Files" only, and only
+without cookies. The number is the version of these requests, and any other is refused with `outdated`.
+
+The header does not prove who is calling. It shows that no other website is: a browser asks the API before
+a website may send it, and the API never agrees. All limits stay the same. Installed extensions update late,
+so version 1 must keep working for as long as it is accepted.
 
 ## Files
 
