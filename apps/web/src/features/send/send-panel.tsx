@@ -1,10 +1,10 @@
 import { LIMITS } from '@sealhand/shared';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router';
 import { ChosenFile } from '@/components/chosen-file';
 import { FileDrop } from '@/components/file-drop';
 import { FileOrText, type Mode } from '@/components/file-or-text';
 import { FormError } from '@/components/form-error';
+import { PageLink } from '@/components/page-link';
 import { TextEntry } from '@/components/text-entry';
 import { Working } from '@/components/working';
 import { useAccount } from '@/features/account/account-context';
@@ -26,7 +26,15 @@ import { textAsFile, textProblem } from './text-problem';
 import { ToInbox } from './to-inbox';
 import { type SendOptions, useSend } from './use-send';
 
-export function SendPanel({ start = 'file' }: { start?: Mode }) {
+interface SendPanelProps {
+  start?: Mode;
+  /** Already filled in, for example with what was selected on another page. */
+  startText?: string;
+  /** Whether an inbox link can be used instead of making a new link. */
+  inboxes?: boolean;
+}
+
+export function SendPanel({ start = 'file', startText = '', inboxes = true }: SendPanelProps) {
   const byLink = useSend();
   const byInbox = useInboxSend();
   const { status, account } = useAccount();
@@ -39,7 +47,7 @@ export function SendPanel({ start = 'file' }: { start?: Mode }) {
   const limit = LIMITS[toInbox ? 'inbox' : signedIn ? 'account' : 'anonymous'].fileBytes;
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<Mode>(start);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(startText);
   const [textError, setTextError] = useState<string | null>(null);
   const textInput = useRef<HTMLTextAreaElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -115,25 +123,27 @@ export function SendPanel({ start = 'file' }: { start?: Mode }) {
     onChange: (change: Partial<Draft>) => {
       setDraft((current) => ({ ...current, ...change }));
     },
-    toInbox: {
-      on: toInbox,
-      ready: lookup?.step === 'ready',
-      onToggle: (on: boolean) => {
-        reset();
-        setToInbox(on);
+    ...(inboxes && {
+      toInbox: {
+        on: toInbox,
+        ready: lookup?.step === 'ready',
+        onToggle: (on: boolean) => {
+          reset();
+          setToInbox(on);
+        },
+        fields: (
+          <ToInbox
+            link={inboxLink}
+            lookup={lookup}
+            note={note}
+            withMessage={mode === 'file'}
+            onLink={setInboxLink}
+            onNote={setNote}
+            onAgain={again}
+          />
+        ),
       },
-      fields: (
-        <ToInbox
-          link={inboxLink}
-          lookup={lookup}
-          note={note}
-          withMessage={mode === 'file'}
-          onLink={setInboxLink}
-          onNote={setNote}
-          onAgain={again}
-        />
-      ),
-    },
+    }),
   };
   const message = state.step === 'failed' ? state.message : (tooLarge ?? problem);
   return (
@@ -143,9 +153,9 @@ export function SendPanel({ start = 'file' }: { start?: Mode }) {
         <p className="text-sm text-muted-foreground">
           Your account is locked since the page was reloaded, so this will be listed without a name
           or receipts.{' '}
-          <Link to="/account" className="text-foreground underline">
+          <PageLink to="/account" className="text-foreground underline">
             Unlock it first
-          </Link>{' '}
+          </PageLink>{' '}
           to get both.
         </p>
       )}
@@ -201,13 +211,16 @@ export function SendPanel({ start = 'file' }: { start?: Mode }) {
       {!signedIn && (
         <p className="text-sm text-muted-foreground">
           By sending something you agree to our{' '}
-          <Link to="/legal/terms" className="text-foreground underline underline-offset-4">
+          <PageLink to="/legal/terms" className="text-foreground underline underline-offset-4">
             terms
-          </Link>{' '}
+          </PageLink>{' '}
           and{' '}
-          <Link to="/legal/acceptable-use" className="text-foreground underline underline-offset-4">
+          <PageLink
+            to="/legal/acceptable-use"
+            className="text-foreground underline underline-offset-4"
+          >
             acceptable use rules
-          </Link>
+          </PageLink>
           .
         </p>
       )}

@@ -13,6 +13,7 @@ import { passwordProblem } from '@/features/password/password-rules';
 import { runCrypto, WorkerError } from '@/lib/crypto-client';
 import { saveBlob, type StreamedDownload, streamedDownload } from '@/lib/download';
 import { explain } from '@/lib/explain';
+import { formatSize } from '@/lib/format';
 
 type Mode = 'lock' | 'unlock';
 
@@ -41,7 +42,15 @@ const outputName = (mode: Mode, name: string): string => {
   return name.replace(/\.age$/i, '') || 'file';
 };
 
-export function LocalPanel() {
+interface LocalPanelProps {
+  /** Where the finished file has to fit in memory. */
+  maxBytes?: number;
+}
+
+/** What locking adds to a file is far less than this, so whatever was locked can be unlocked. */
+const LOCKED_EXTRA_BYTES = 2 ** 20;
+
+export function LocalPanel({ maxBytes = Infinity }: LocalPanelProps) {
   const [mode, setMode] = useState<Mode>('lock');
   return (
     <Tabs
@@ -55,10 +64,10 @@ export function LocalPanel() {
         <TabsTrigger value="unlock">Unlock</TabsTrigger>
       </TabsList>
       <TabsContent value="lock" className="mt-6">
-        <LocalForm mode="lock" />
+        <LocalForm mode="lock" maxBytes={maxBytes} />
       </TabsContent>
       <TabsContent value="unlock" className="mt-6">
-        <LocalForm mode="unlock" />
+        <LocalForm mode="unlock" maxBytes={maxBytes + LOCKED_EXTRA_BYTES} />
       </TabsContent>
     </Tabs>
   );
@@ -69,7 +78,7 @@ type LocalState =
   | { step: 'working'; progress: number }
   | { step: 'done' };
 
-function LocalForm({ mode }: { mode: Mode }) {
+function LocalForm({ mode, maxBytes }: { mode: Mode; maxBytes: number }) {
   const text = TEXT[mode];
   const [file, setFile] = useState<File | null>(null);
   const password = useField((value) => {
@@ -184,6 +193,11 @@ function LocalForm({ mode }: { mode: Mode }) {
             const [first] = files;
             if (files.length > 1) {
               setState({ step: 'choosing', error: 'Choose one file at a time.' });
+            } else if (first && first.size > maxBytes) {
+              setState({
+                step: 'choosing',
+                error: `${first.name} is ${formatSize(first.size)}. The limit here is ${formatSize(maxBytes)}. The Sealhand website takes larger files.`,
+              });
             } else if (first) {
               setFile(first);
               setState({ step: 'choosing', error: null });

@@ -10,7 +10,7 @@
   "packageManager": "pnpm@12.30.1",
   "scripts": {
     "dev": "pnpm --parallel --filter @sealhand/web --filter @sealhand/api dev",
-    "build": "pnpm --filter @sealhand/web build && pnpm --filter @sealhand/api build",
+    "build": "pnpm --filter @sealhand/web --filter @sealhand/extension build && pnpm --filter @sealhand/api build",
     "check": "concurrently --group --kill-others-on-fail=false -n lint,format,types,test,build \"pnpm lint\" \"pnpm format:check\" \"pnpm typecheck\" \"pnpm test\" \"pnpm build\"",
     "lint": "eslint . --max-warnings 0 && node scripts/check-links.ts",
     "format": "prettier --write .",
@@ -33,6 +33,7 @@
     "test:stack": "pnpm --filter @sealhand/e2e test:stack",
     "test:audit": "pnpm --filter @sealhand/e2e test:audit",
     "test:load": "pnpm --filter @sealhand/e2e test:load",
+    "test:extension": "pnpm --filter @sealhand/web --filter @sealhand/extension build && SEALHAND_SITE=http://localhost:8798 pnpm --filter @sealhand/extension build && pnpm --filter @sealhand/e2e test:extension",
     "test:e2e": "pnpm --filter @sealhand/web build && pnpm --filter @sealhand/e2e test:browser"
   },
   "devDependencies": {

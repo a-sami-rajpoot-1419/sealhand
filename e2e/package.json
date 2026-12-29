@@ -9,13 +9,15 @@
     "test:stack": "vitest run",
     "test:audit": "node audit.ts",
     "test:load": "vitest run --config vitest.load.config.ts",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:extension": "playwright test --config playwright.extension.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.0",
     "@sealhand/crypto": "workspace:*",
     "@sealhand/shared": "workspace:*",
+    "@types/chrome": "^0.3.0",
     "zod": "^4.0.0"
   }
 }

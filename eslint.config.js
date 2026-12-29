@@ -8,6 +8,7 @@ export default tseslint.config(
     ignores: [
       'bench/.cache/',
       '**/dist/**',
+      '**/dist-test/**',
       '**/.wrangler/**',
       '**/worker-configuration.d.ts',
       '**/node_modules/**',
@@ -51,7 +52,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/**/*.tsx'],
+    files: ['apps/{web,extension}/**/*.tsx'],
     extends: [jsxA11y.flatConfigs.strict, reactHooks.configs.flat.recommended],
     rules: {
       'no-restricted-syntax': [

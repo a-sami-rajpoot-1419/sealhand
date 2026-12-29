@@ -17,6 +17,7 @@ import { useTask } from '@/hooks/use-task';
 import { api } from '@/lib/api';
 import { cleanEmail, emailProblem } from '@/lib/checks';
 import { runCrypto } from '@/lib/crypto-client';
+import { REPORTS_TAKE_EMAIL } from '@/lib/platform';
 
 const REASONS: Record<ReportReason, string> = {
   malware: 'A virus or other harmful program',
@@ -176,15 +177,17 @@ export function ReportForm({ target }: ReportFormProps) {
           think it could harm your device.
         </p>
       )}
-      <TextField
-        {...contact.props}
-        label="Your email (optional)"
-        placeholder="you@example.com"
-        type="email"
-        autoComplete="email"
-        maxLength={REPORT_LIMITS.contact}
-        help="Only if we may write back to you. We delete reports after 180 days."
-      />
+      {REPORTS_TAKE_EMAIL && (
+        <TextField
+          {...contact.props}
+          label="Your email (optional)"
+          placeholder="you@example.com"
+          type="email"
+          autoComplete="email"
+          maxLength={REPORT_LIMITS.contact}
+          help="Only if we may write back to you. We delete reports after 180 days."
+        />
+      )}
       <Button
         type="submit"
         busy={busy}

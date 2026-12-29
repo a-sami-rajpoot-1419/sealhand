@@ -177,6 +177,19 @@ export const LEGAL: readonly LegalDocument[] = [
         ],
       },
       {
+        title: 'The browser extension',
+        body: [
+          'The Sealhand extension works without an account and follows the same rules as this site. It differs in these points:',
+          [
+            'It contacts our server only, and only when you send, open, check, stop or report something. It then sends what this site would send for the same step: the locked file, its size and your choices.',
+            'It never reads the pages you visit. When you choose "Seal this text" or "Open with Sealhand", your browser gives it that text or link. It keeps this in memory until its page has read it, and sends a text only after you press the button to seal it.',
+            'It does not use your sign-in on this site, even if you are signed in.',
+            'It remembers light or dark colours in your browser, if you press that button. Removing the extension removes this.',
+          ],
+          'It has no analytics and collects no list of who installed it. The store you got it from may count installations under its own policy.',
+        ],
+      },
+      {
         title: 'Why we may do this',
         body: [
           [

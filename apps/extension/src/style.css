@@ -1,0 +1,9 @@
+@import '../../web/src/index.css';
+/* Where the shared parts use their classes. */
+@source '../../web/src';
+
+/* Chromium gives extension pages a font and size of its own, which win over any rule in a layer. */
+body {
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+}
